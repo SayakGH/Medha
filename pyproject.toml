@@ -1,0 +1,24 @@
+[project]
+name = "medha"
+version = "0.1.0"
+description = "FastAPI Authentication and Authorization API with JWT and RBAC"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "sqlalchemy",
+    "psycopg[binary]",
+    "pydantic",
+    "email-validator",
+    "python-dotenv",
+    "pyjwt",
+    "pwdlib[argon2]",
+]
+
+[project.scripts]
+medha = "medha:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
