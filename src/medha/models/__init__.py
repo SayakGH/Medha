@@ -1,4 +1,13 @@
 from medha.models.refresh_token import RefreshToken
 from medha.models.user import User
+from medha.models.course import Course
+from medha.models.subtopic import Subtopic
+from medha.models.document import Document
 
-__all__ = ["User", "RefreshToken"]
+__all__ = [
+    "User",
+    "RefreshToken",
+    "Course",
+    "Subtopic",
+    "Document"
+]
