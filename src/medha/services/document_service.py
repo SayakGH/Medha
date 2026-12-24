@@ -2,11 +2,11 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import HTTPException, UploadFile, status
+from azure.storage.blob import ContentSettings
+from azure.core.exceptions import ResourceNotFoundError
 
+from medha.config.settings import container_client, MAX_FILE_SIZE
 
-UPLOAD_DIR = Path("uploads")
-
-MAX_FILE_SIZE = 10 * 1024 * 1024
 
 ALLOWED_EXTENSIONS = {
     ".pdf",
@@ -25,7 +25,7 @@ def validate_document(file: UploadFile):
 
     if not file.filename:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=400,
             detail="Filename is required"
         )
 
@@ -33,56 +33,76 @@ def validate_document(file: UploadFile):
 
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=400,
             detail="Only PDF, DOCX and TXT files are allowed"
         )
 
     if file.content_type != ALLOWED_CONTENT_TYPES[extension]:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=400,
             detail="Invalid document content type"
         )
 
     return extension
 
 
-def save_document(
-    file: UploadFile,
-    subtopic_id: int
-):
+def save_document(file: UploadFile, subtopic_id: int):
 
     extension = validate_document(file)
 
-    subtopic_dir = UPLOAD_DIR / str(subtopic_id)
-
-    subtopic_dir.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
     unique_filename = f"{uuid4().hex}{extension}"
 
-    file_path = subtopic_dir / unique_filename
+    blob_name = f"{subtopic_id}/{unique_filename}"
 
-    total_size = 0
+    content = file.file.read(MAX_FILE_SIZE + 1)
+
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail="File size exceeds 10 MB"
+        )
+
+    blob_client = container_client.get_blob_client(blob_name)
+
+    blob_client.upload_blob(
+        content,
+        overwrite=False,
+        content_settings=ContentSettings(
+            content_type=file.content_type
+        )
+    )
+
+    return blob_name
+
+
+def get_document(blob_name: str):
+
+    blob_client = container_client.get_blob_client(blob_name)
 
     try:
-        with file_path.open("wb") as destination:
+        properties = blob_client.get_blob_properties()
+        content = blob_client.download_blob().readall()
 
-            while chunk := file.file.read(1024 * 1024):
+        content_type = (
+            properties.content_settings.content_type
+            or "application/octet-stream"
+        )
 
-                total_size += len(chunk)
+        return content, content_type
 
-                if total_size > MAX_FILE_SIZE:
-                    raise HTTPException(
-                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                        detail="File size exceeds 10 MB"
-                    )
+    except ResourceNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Document file not found"
+        )
 
-                destination.write(chunk)
 
-    except Exception:
-        file_path.unlink(missing_ok=True)
-        raise
+def delete_document(blob_name: str):
 
-    return str(file_path)
+    blob_client = container_client.get_blob_client(blob_name)
+
+    try:
+        blob_client.delete_blob()
+
+    except ResourceNotFoundError:
+        pass
