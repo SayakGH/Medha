@@ -15,6 +15,8 @@ dependencies = [
     "pyjwt",
     "pwdlib[argon2]",
     "python-multipart>=0.0.37",
+    "azure-storage-blob>=12.31.1",
+    "azure-core>=1.41.0",
 ]
 
 [project.scripts]
