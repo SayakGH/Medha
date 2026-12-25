@@ -5,7 +5,7 @@ from fastapi import HTTPException, UploadFile, status
 from azure.storage.blob import ContentSettings
 from azure.core.exceptions import ResourceNotFoundError
 
-from medha.config.settings import container_client, MAX_FILE_SIZE
+from medha.config.settings import CONTAINER_CLIENT, MAX_FILE_SIZE
 
 
 ALLOWED_EXTENSIONS = {
@@ -62,7 +62,7 @@ def save_document(file: UploadFile, subtopic_id: int):
             detail="File size exceeds 10 MB"
         )
 
-    blob_client = container_client.get_blob_client(blob_name)
+    blob_client = CONTAINER_CLIENT.get_blob_client(blob_name)
 
     blob_client.upload_blob(
         content,
@@ -77,7 +77,7 @@ def save_document(file: UploadFile, subtopic_id: int):
 
 def get_document(blob_name: str):
 
-    blob_client = container_client.get_blob_client(blob_name)
+    blob_client = CONTAINER_CLIENT.get_blob_client(blob_name)
 
     try:
         properties = blob_client.get_blob_properties()
@@ -99,7 +99,7 @@ def get_document(blob_name: str):
 
 def delete_document(blob_name: str):
 
-    blob_client = container_client.get_blob_client(blob_name)
+    blob_client = CONTAINER_CLIENT.get_blob_client(blob_name)
 
     try:
         blob_client.delete_blob()
