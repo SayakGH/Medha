@@ -1,4 +1,3 @@
-from pathlib import Path
 
 from fastapi import (
     APIRouter,
@@ -9,7 +8,6 @@ from fastapi import (
     status
 )
 
-from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from medha.database import get_db
@@ -25,7 +23,15 @@ from medha.models.subtopic import Subtopic
 
 from medha.schemas.document import DocumentResponse
 
-from medha.services.document_service import save_document
+from fastapi.responses import Response
+
+from medha.services.document_service import (
+    save_document,
+    get_document,
+    delete_document as delete_blob_document
+)
+
+from urllib.parse import quote
 
 
 router = APIRouter()
@@ -48,7 +54,7 @@ def upload_document(
 
     if subtopic is None:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=404,
             detail="Subtopic not found"
         )
 
@@ -66,12 +72,14 @@ def upload_document(
     )
 
     db.add(document)
+
     try:
         db.commit()
         db.refresh(document)
+
     except Exception:
         db.rollback()
-        Path(storage_path).unlink(missing_ok=True)
+        delete_blob_document(storage_path)
         raise
 
     return document
@@ -124,7 +132,7 @@ def download_document(
 
     if document is None:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=404,
             detail="Document not found"
         )
 
@@ -133,22 +141,24 @@ def download_document(
         and not document.subtopic.course.is_published
     ):
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=404,
             detail="Document not found"
         )
 
-    file_path = Path(document.storage_path)
+    content, content_type = get_document(
+        document.storage_path
+    )
 
-    if not file_path.is_file():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Document file not found"
-        )
-
-    return FileResponse(
-        path=file_path,
-        filename=document.filename,
-        media_type=document.content_type
+    return Response(
+        content=content,
+        media_type=content_type,
+        headers={
+            "Content-Disposition": (
+                f"inline; filename*=UTF-8''"
+                f"{quote(document.filename, safe='')}"
+            ),
+            "X-Content-Type-Options": "nosniff"
+        }
     )
 
 @router.delete(
@@ -167,13 +177,18 @@ def delete_document(
 
     if document is None:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=404,
             detail="Document not found"
         )
 
-    file_path = Path(document.storage_path)
+    storage_path = document.storage_path
+
+    delete_blob_document(storage_path)
 
     db.delete(document)
-    db.commit()
 
-    file_path.unlink(missing_ok=True)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
