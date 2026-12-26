@@ -12,6 +12,18 @@ from medha.schemas.subtopic import (
     SubtopicResponse
 )
 from medha.schemas.document import DocumentResponse
+from medha.schemas.initial_quiz import (
+    QuestionCreate,
+    QuestionBulkCreate,
+    QuestionUpdate,
+    QuestionAdminResponse,
+    QuestionLearnerResponse,
+    InitialQuizResponse
+)
+from medha.schemas.publishing import (
+    SubtopicPublishingStatus,
+    CoursePublishingStatus
+)
 
 __all__ = [
     "UserCreate",
@@ -25,5 +37,13 @@ __all__ = [
     "SubtopicCreate",
     "SubtopicUpdate",
     "SubtopicResponse",
-    "DocumentResponse"
+    "DocumentResponse",
+    "QuestionCreate",
+    "QuestionBulkCreate",
+    "QuestionUpdate",
+    "QuestionAdminResponse",
+    "QuestionLearnerResponse",
+    "InitialQuizResponse",
+    "SubtopicPublishingStatus",
+    "CoursePublishingStatus"
 ]

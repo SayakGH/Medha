@@ -17,6 +17,7 @@ from medha.schemas.subtopic import (
     SubtopicUpdate,
     SubtopicResponse
 )
+from medha.services.course_lock import ensure_course_editable
 
 
 router = APIRouter()
@@ -42,6 +43,8 @@ def create_subtopic(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Course not found"
         )
+
+    ensure_course_editable(course)
 
     subtopic = Subtopic(
         course_id=course_id,
@@ -146,6 +149,8 @@ def update_subtopic(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Subtopic not found"
         )
+
+    ensure_course_editable(subtopic.course)
 
     update_data = payload.model_dump(
         exclude_unset=True
