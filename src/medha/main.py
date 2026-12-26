@@ -9,8 +9,10 @@ from medha.routes import (
     users,
     courses,
     subtopics,
-    documents
+    documents,
+    initial_quiz
 )
+from medha.routes import assessment
 
 
 @asynccontextmanager
@@ -53,6 +55,16 @@ app.include_router(
 app.include_router(
     documents.router,
     tags=["Documents"]
+)
+
+app.include_router(
+    initial_quiz.router,
+    tags=["Initial Quiz"]
+)
+
+app.include_router(
+    assessment.router,
+    tags=["Learner Assessment"]
 )
 
 

@@ -25,6 +25,7 @@ from medha.schemas.document import DocumentResponse
 
 from fastapi.responses import Response
 
+from medha.services.course_lock import ensure_course_editable
 from medha.services.document_service import (
     save_document,
     get_document,
@@ -57,6 +58,8 @@ def upload_document(
             status_code=404,
             detail="Subtopic not found"
         )
+
+    ensure_course_editable(subtopic.course)
 
     storage_path = save_document(
         file,
@@ -180,6 +183,8 @@ def delete_document(
             status_code=404,
             detail="Document not found"
         )
+
+    ensure_course_editable(document.subtopic.course)
 
     storage_path = document.storage_path
 

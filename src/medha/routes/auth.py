@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from medha.config import REFRESH_TOKEN_EXPIRE_DAYS
 from medha.database import get_db
+from medha.middlewares.dependencies import get_current_user
 from medha.models import RefreshToken, User
 from medha.schemas import (
     RefreshTokenRequest,
@@ -139,3 +140,9 @@ def refresh(payload: RefreshTokenRequest, db: Session = Depends(get_db)) -> Toke
     db.commit()
 
     return TokenResponse(access_token=new_access_token, refresh_token=new_raw_refresh_token)
+
+@router.get("/me",response_model=UserResponse)
+def get_user(
+    user:User=Depends(get_current_user)
+):
+    return user

@@ -14,6 +14,14 @@ from medha.schemas.course import (
     CourseResponse
 )
 
+from medha.schemas.publishing import CoursePublishingStatus
+
+from medha.services.publishing import (
+    validate_course_for_publishing
+)
+
+from medha.services.course_lock import ensure_course_editable
+
 
 router = APIRouter()
 
@@ -111,6 +119,8 @@ def update_course(
             detail="Course not found"
         )
 
+    ensure_course_editable(course)
+
     update_data = payload.model_dump(
         exclude_unset=True
     )
@@ -131,3 +141,74 @@ def update_course(
     db.refresh(course)
 
     return course
+
+@router.get(
+    "/{course_id}/publish-status",
+    response_model=CoursePublishingStatus
+)
+def get_publish_status(
+    course_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
+):
+
+    course = db.query(Course).filter(
+        Course.id == course_id
+    ).first()
+
+    if course is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found"
+        )
+
+    return validate_course_for_publishing(
+        db=db,
+        course=course
+    )
+
+
+@router.patch(
+    "/{course_id}/publish",
+    response_model=CoursePublishingStatus
+)
+def publish_course(
+    course_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
+):
+
+    course = db.query(Course).filter(
+        Course.id == course_id
+    ).first()
+
+    if course is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found"
+        )
+
+    validation = validate_course_for_publishing(
+        db=db,
+        course=course
+    )
+
+    if not validation.can_publish:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "message": "Course is not ready for publishing",
+                "validation": validation.model_dump()
+            }
+        )
+
+    if not course.is_published:
+        course.is_published = True
+
+        db.commit()
+        db.refresh(course)
+
+    return validate_course_for_publishing(
+        db=db,
+        course=course
+    )

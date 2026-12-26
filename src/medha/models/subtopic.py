@@ -52,3 +52,8 @@ class Subtopic(Base):
         "Document",
         back_populates="subtopic"
     )
+
+    questions = relationship(
+    "InitialQuizQuestion",
+    back_populates="subtopic"
+    )
