@@ -141,6 +141,23 @@ def refresh(payload: RefreshTokenRequest, db: Session = Depends(get_db)) -> Toke
 
     return TokenResponse(access_token=new_access_token, refresh_token=new_raw_refresh_token)
 
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    payload: RefreshTokenRequest,
+    db: Session = Depends(get_db),
+):
+    token_hash = hash_refresh_token(payload.refresh_token)
+
+    db.query(RefreshToken).filter(
+        RefreshToken.token_hash == token_hash,
+        RefreshToken.is_revoked.is_(False),
+    ).update(
+        {"is_revoked": True},
+        synchronize_session=False,
+    )
+
+    db.commit()
+
 @router.get("/me",response_model=UserResponse)
 def get_user(
     user:User=Depends(get_current_user)
