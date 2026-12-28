@@ -14,7 +14,8 @@ from medha.database import get_db
 
 from medha.middlewares.dependencies import (
     get_current_user,
-    require_admin
+    require_admin,
+    require_learner
 )
 
 from medha.models import User
@@ -39,14 +40,6 @@ from medha.services.assessment_service import (
 
 
 router = APIRouter()
-
-
-def require_learner(current_user):
-    if current_user.role != "learner":
-        raise HTTPException(
-            status_code=403,
-            detail="Learner access required"
-        )
 
 
 def get_attempt(db, learner_id, course_id):
