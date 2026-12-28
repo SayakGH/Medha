@@ -43,3 +43,11 @@ def require_admin(current_user: User = Depends(get_current_user)) -> User:
             detail="Admin access required",
         )
     return current_user
+
+
+def require_learner(current_user):
+    if current_user.role != "learner":
+        raise HTTPException(
+            status_code=403,
+            detail="Learner access required"
+        )
