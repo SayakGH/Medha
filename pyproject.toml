@@ -24,6 +24,8 @@ dependencies = [
     "pinecone>=11.1.0",
     "langchain-pinecone>=0.0.1",
     "langchain-google-genai>=4.6.1",
+    "docling>=2.159.2",
+    "langchain-core>=1.9.7",
     "streamlit>=1.69.0",
     "numpy==1.26.4",
     "pyarrow==17.0.0",

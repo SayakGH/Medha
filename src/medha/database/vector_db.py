@@ -52,3 +52,15 @@ def get_vector_store() -> PineconeVectorStore:
         index=get_pinecone_index(),
         embedding=get_embeddings(),
     )
+
+def validate_embedding_dimensions() -> int:     
+    # Actual API output is the source of truth, not a hardcoded value.     
+    actual = len(get_embeddings().embed_query("dimension check"))     
+    description = get_pinecone_client().describe_index(PINECONE_INDEX_NAME)     
+    configured = int(description.dimension)     
+    if actual != configured:         
+        raise RuntimeError(            
+        f"Gemini output={actual}, Pinecone index={configured}. "             
+        "Create/select an index with matching dimensions."         
+        )
+    return actual 

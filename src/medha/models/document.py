@@ -32,6 +32,14 @@ class Document(Base):
 
     content_type = Column(String(100), nullable=False)
 
+    status = Column(String(20), nullable=False, default="queued") 
+
+    ingestion_error = Column(String(1000), nullable=True) 
+
+    chunk_count = Column(Integer, nullable=True) 
+    
+    job_id = Column(String(100), nullable=True)
+
     uploaded_by = Column(
         Integer,
         ForeignKey("users.id"),
