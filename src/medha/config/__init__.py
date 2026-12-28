@@ -4,6 +4,10 @@ from medha.config.settings import (
     DATABASE_URL,
     REFRESH_TOKEN_EXPIRE_DAYS,
     SECRET_KEY,
+    REDIS_HOSTNAME,
+    TLS_PORT,
+    REDIS_ACCESS_KEY,
+    REDIS_SSL,
 )
 
 __all__ = [
@@ -12,4 +16,8 @@ __all__ = [
     "ALGORITHM",
     "ACCESS_TOKEN_EXPIRE_MINUTES",
     "REFRESH_TOKEN_EXPIRE_DAYS",
+    "REDIS_HOSTNAME",
+    "TLS_PORT",
+    "REDIS_ACCESS_KEY",
+    "REDIS_SSL",
 ]

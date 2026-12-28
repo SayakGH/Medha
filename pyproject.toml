@@ -19,6 +19,11 @@ dependencies = [
     "azure-core>=1.41.0",
     "pytest>=9.2.0",
     "httpx2>=2.18.2",
+    "redis>=8.2.1",
+    "rq>=3.1.0",
+    "pinecone>=11.1.0",
+    "langchain-pinecone>=0.0.1",
+    "langchain-google-genai>=4.6.1",
 ]
 
 [project.scripts]
