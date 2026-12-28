@@ -8,6 +8,10 @@ from medha.config.settings import (
     TLS_PORT,
     REDIS_ACCESS_KEY,
     REDIS_SSL,
+    PINECONE_API_KEY,
+    PINECONE_INDEX_NAME,
+    GOOGLE_API_KEY,
+    GOOGLE_EMBEDDING_MODEL
 )
 
 __all__ = [
@@ -20,4 +24,10 @@ __all__ = [
     "TLS_PORT",
     "REDIS_ACCESS_KEY",
     "REDIS_SSL",
+    "PINECONE_API_KEY",
+    "PINECONE_INDEX_NAME",
+    "GOOGLE_API_KEY",
+    "GOOGLE_EMBEDDING_MODEL"
+
 ]
+

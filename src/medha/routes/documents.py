@@ -32,7 +32,10 @@ from medha.services.document_service import (
     delete_document as delete_blob_document
 )
 
+import logging
 from urllib.parse import quote
+
+logger = logging.getLogger(__name__)
 
 from rq import Retry 
 from medha.database.redis_client import get_document_queue 
@@ -102,6 +105,7 @@ def upload_document(
         db.commit() 
         db.refresh(document) 
     except Exception: 
+        logger.exception("Failed to enqueue ingestion job for document %s", document.id)
         db.rollback() 
         document.status = "failed" 
         document.ingestion_error = "Unable to enqueue ingestion job" 
