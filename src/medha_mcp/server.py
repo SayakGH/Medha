@@ -1,10 +1,10 @@
 from fastmcp import FastMCP
 
-from medha_mcp.tools.course_tools import get_course_subtopics
-from medha_mcp.tools.progress_tools import get_learner_progress
-from medha_mcp.tools.rag_tools import search_course_materials
-from medha_mcp.tools.practice_tools import generate_practice_questions
-from medha_mcp.tools.recommendation_tools import recommend_next_topic
+from medha_mcp.rag_tools.course_tools import get_course_subtopics
+from medha_mcp.rag_tools.progress_tools import get_learner_progress
+from medha_mcp.rag_tools.rag_tools import search_course_materials
+from medha_mcp.rag_tools.practice_tools import generate_practice_questions
+from medha_mcp.rag_tools.recommendation_tools import recommend_next_topic
 
 mcp = FastMCP("MEDHA Learning Assistant")
 

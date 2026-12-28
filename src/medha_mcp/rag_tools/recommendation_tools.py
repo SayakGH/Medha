@@ -1,4 +1,4 @@
-from medha_mcp.tools.progress_tools import get_learner_progress
+from medha_mcp.rag_tools.progress_tools import get_learner_progress
 from medha_mcp.schemas.recommendation import (
     RecommendedTopic,
     RecommendationResponse
