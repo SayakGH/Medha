@@ -3,7 +3,7 @@ name = "medha"
 version = "0.1.0"
 description = "FastAPI Authentication and Authorization API with JWT and RBAC"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.12"
 dependencies = [
     "fastapi",
     "uvicorn",
@@ -24,6 +24,9 @@ dependencies = [
     "pinecone>=11.1.0",
     "langchain-pinecone>=0.0.1",
     "langchain-google-genai>=4.6.1",
+    "streamlit>=1.69.0",
+    "numpy==1.26.4",
+    "pyarrow==17.0.0",
 ]
 
 [project.scripts]
