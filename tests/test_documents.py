@@ -91,3 +91,25 @@ def test_list_download_and_delete_document(client, admin_headers, learner_a_head
     assert client.delete(f"/documents/{doc_id}", headers=learner_a_headers).status_code == 403
     assert client.delete(f"/documents/{doc_id}", headers=admin_headers).status_code == 204
     assert client.delete(f"/documents/{doc_id}", headers=admin_headers).status_code == 404
+
+
+def test_upload_logs_exception_when_enqueue_fails(
+    client, admin_headers, subtopic, sample_pdf_bytes, monkeypatch, caplog
+):
+    class FailingQueue:
+        def enqueue(self, *args, **kwargs):
+            raise ConnectionError("Redis connection refused")
+
+    monkeypatch.setattr("medha.routes.documents.get_document_queue", lambda: FailingQueue())
+
+    with caplog.at_level("ERROR", logger="medha.routes.documents"):
+        resp = client.post(
+            f"/subtopics/{subtopic['id']}/documents",
+            files={"file": ("notes.pdf", sample_pdf_bytes, "application/pdf")},
+            headers=admin_headers,
+        )
+
+    assert resp.status_code == 503
+    assert resp.json()["detail"] == "Ingestion queue unavailable"
+    assert "Failed to enqueue ingestion job" in caplog.text
+    assert "Redis connection refused" in caplog.text

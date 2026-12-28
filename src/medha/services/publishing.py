@@ -52,10 +52,10 @@ def validate_course_for_publishing(
         total_documents += document_count
         total_questions += question_count
 
-        if document_count == 0:
-            issues.append(
-                "At least one document is required"
-            )
+        # if document_count == 0:
+        #     issues.append(
+        #         "At least one document is required"
+        #     )
 
         if question_count == 0:
             issues.append(

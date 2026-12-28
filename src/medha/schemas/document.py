@@ -11,6 +11,9 @@ class DocumentResponse(BaseModel):
     content_type: str
     uploaded_by: int
     uploaded_at: datetime
+    status: str 
+    chunk_count: int | None = None 
+    job_id: str | None = None
 
     model_config = ConfigDict(
         from_attributes=True

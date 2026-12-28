@@ -32,7 +32,15 @@ from medha.services.document_service import (
     delete_document as delete_blob_document
 )
 
+import logging
 from urllib.parse import quote
+
+logger = logging.getLogger(__name__)
+
+from rq import Retry 
+from medha.database.redis_client import get_document_queue 
+from medha.workers.tasks import process_document 
+from medha.services.vector_service import delete_document_vectors
 
 
 router = APIRouter()
@@ -85,7 +93,26 @@ def upload_document(
         delete_blob_document(storage_path)
         raise
 
-    return document
+    try: 
+        job = get_document_queue().enqueue( 
+            process_document, 
+            document.id, 
+            job_timeout=1800, 
+            retry=Retry(max=3, interval=[30, 60, 120]), 
+        ) 
+        document.job_id = job.id 
+        document.status = "queued" 
+        db.commit() 
+        db.refresh(document) 
+    except Exception: 
+        logger.exception("Failed to enqueue ingestion job for document %s", document.id)
+        db.rollback() 
+        document.status = "failed" 
+        document.ingestion_error = "Unable to enqueue ingestion job" 
+        db.add(document) 
+        db.commit() 
+        raise HTTPException(status_code=503, detail="Ingestion queue unavailable") 
+    return document 
 
 @router.get(
     "/subtopics/{subtopic_id}/documents",
@@ -174,26 +201,38 @@ def delete_document(
     admin: User = Depends(require_admin)
 ):
 
-    document = db.query(Document).filter(
-        Document.id == document_id
-    ).first()
+    document = db.get(Document, document_id) 
+    if document is None: 
+        raise HTTPException(status_code=404, detail="Document not found") 
+    ensure_course_editable(document.subtopic.course) 
+    if document.status in {"queued", "processing"}: 
+        raise HTTPException( 
+            status_code=409, 
+            detail="Ingestion active; finish or cancel before deletion", 
+        ) 
+    course_id = document.subtopic.course_id 
+    # Must not remove SQL record if vector cleanup fails. 
+    delete_document_vectors(course_id, document.id) 
+    delete_blob_document(document.storage_path) 
+    db.delete(document) 
+    db.commit() 
 
-    if document is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Document not found"
-        )
-
-    ensure_course_editable(document.subtopic.course)
-
-    storage_path = document.storage_path
-
-    delete_blob_document(storage_path)
-
-    db.delete(document)
-
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
+    @router.get("/documents/{document_id}/status") 
+    def ingestion_status( 
+        document_id: int, 
+        db: Session = Depends(get_db), 
+        current_user: User = Depends(get_current_user), 
+    ): 
+        doc = db.get(Document, document_id) 
+        if doc is None or ( 
+            current_user.role != "admin" 
+            and not doc.subtopic.course.is_published 
+        ): 
+            raise HTTPException(status_code=404, detail="Document not found") 
+        return { 
+            "document_id": doc.id, 
+            "status": doc.status, 
+            "chunk_count": doc.chunk_count, 
+            "job_id": doc.job_id, 
+            "error": doc.ingestion_error if current_user.role == "admin" else None, 
+        } 
