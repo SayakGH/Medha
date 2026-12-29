@@ -15,7 +15,8 @@ wheels/
 # SQLite database
 *.db
 
-# Local uploaded documents
+# Local uploaded documents and vector/checkpoint stores
 uploads/
+chroma_db/
 
 test.md

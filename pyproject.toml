@@ -15,8 +15,19 @@ dependencies = [
     "pyjwt",
     "pwdlib[argon2]",
     "python-multipart>=0.0.37",
+    "langchain>=0.3.0",
+    "langchain-community>=0.3.0",
+    "langchain-text-splitters>=0.3.0",
+    "langchain-chroma>=0.2.0",
+    "chromadb>=0.6.0",
+    "langchain-google-genai>=2.0.0",
+    "langgraph>=0.3.0",
+    "langgraph-checkpoint-sqlite>=2.0.0",
+    "pypdf>=5.0.0",
+    "docx2txt>=0.8",
     "pytest>=9.2.0",
     "httpx2>=2.18.2",
+    "streamlit>=1.69.0",
 ]
 
 [project.scripts]

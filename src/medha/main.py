@@ -10,7 +10,8 @@ from medha.routes import (
     courses,
     subtopics,
     documents,
-    initial_quiz
+    initial_quiz,
+    chat
 )
 from medha.routes import assessment
 
@@ -65,6 +66,11 @@ app.include_router(
 app.include_router(
     assessment.router,
     tags=["Learner Assessment"]
+)
+
+app.include_router(
+    chat.router,
+    tags=["Course RAG Chat"]
 )
 
 

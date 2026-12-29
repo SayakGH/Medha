@@ -19,3 +19,12 @@ REFRESH_TOKEN_EXPIRE_DAYS: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7")
 
 UPLOAD_DIR: Path = Path(os.getenv("UPLOAD_DIR", "uploads"))
 MAX_FILE_SIZE = 10 * 1024 * 1024
+
+GOOGLE_API_KEY: str | None = os.getenv("GOOGLE_API_KEY")
+EMBEDDING_PROVIDER: str = os.getenv("EMBEDDING_PROVIDER", "google")
+GOOGLE_EMBEDDING_MODEL: str = os.getenv("GOOGLE_EMBEDDING_MODEL", "models/gemini-embedding-001")
+GOOGLE_CHAT_MODEL: str = os.getenv("GOOGLE_CHAT_MODEL", "gemini-3.5-flash-lite")
+CHROMA_PERSIST_DIR: Path = Path(os.getenv("CHROMA_PERSIST_DIR", "chroma_db"))
+CHAT_CHECKPOINT_DB_PATH: Path = Path(os.getenv("CHAT_CHECKPOINT_DB_PATH", "chat_checkpoints.db"))
+CHUNK_SIZE: int = int(os.getenv("CHUNK_SIZE", "1000"))
+CHUNK_OVERLAP: int = int(os.getenv("CHUNK_OVERLAP", "200"))
