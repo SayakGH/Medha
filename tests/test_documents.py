@@ -62,7 +62,7 @@ def test_upload_invalid_extension_or_oversized_or_forbidden(client, admin_header
     )
 
 
-def test_list_download_and_delete_document(client, admin_headers, learner_a_headers, subtopic, sample_pdf_bytes):
+def test_list_download_and_delete_document(client, admin_headers, learner_a_headers, subtopic, sample_pdf_bytes, isolated_upload_dir):
     sub_id = subtopic["id"]
 
     assert client.get(f"/subtopics/{sub_id}/documents", headers=admin_headers).json() == []
@@ -73,6 +73,10 @@ def test_list_download_and_delete_document(client, admin_headers, learner_a_head
         headers=admin_headers,
     )
     doc_id = upload.json()["id"]
+
+    stored_files = list((isolated_upload_dir / str(sub_id)).glob("*.pdf"))
+    assert len(stored_files) == 1
+    assert stored_files[0].read_bytes() == sample_pdf_bytes
 
     listed = client.get(f"/subtopics/{sub_id}/documents", headers=admin_headers)
     assert listed.status_code == 200
@@ -90,4 +94,5 @@ def test_list_download_and_delete_document(client, admin_headers, learner_a_head
 
     assert client.delete(f"/documents/{doc_id}", headers=learner_a_headers).status_code == 403
     assert client.delete(f"/documents/{doc_id}", headers=admin_headers).status_code == 204
+    assert not stored_files[0].exists()
     assert client.delete(f"/documents/{doc_id}", headers=admin_headers).status_code == 404

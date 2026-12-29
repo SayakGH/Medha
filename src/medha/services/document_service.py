@@ -1,11 +1,9 @@
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import HTTPException, UploadFile, status
-from azure.storage.blob import ContentSettings
-from azure.core.exceptions import ResourceNotFoundError
+from fastapi import HTTPException, UploadFile
 
-from medha.config.settings import CONTAINER_CLIENT, MAX_FILE_SIZE
+from medha.config import settings
 
 
 ALLOWED_EXTENSIONS = {
@@ -19,6 +17,18 @@ ALLOWED_CONTENT_TYPES = {
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ".txt": "text/plain"
 }
+
+
+def _resolve_storage_path(storage_path: str) -> Path:
+    """Resolve a relative storage path inside UPLOAD_DIR, preventing path traversal."""
+    base_dir = Path(settings.UPLOAD_DIR).resolve()
+    file_path = (base_dir / storage_path).resolve()
+    if not file_path.is_relative_to(base_dir):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid document storage path"
+        )
+    return file_path
 
 
 def validate_document(file: UploadFile):
@@ -46,63 +56,47 @@ def validate_document(file: UploadFile):
     return extension
 
 
-def save_document(file: UploadFile, subtopic_id: int):
+def save_document(file: UploadFile, subtopic_id: int) -> str:
 
     extension = validate_document(file)
 
-    unique_filename = f"{uuid4().hex}{extension}"
+    content = file.file.read(settings.MAX_FILE_SIZE + 1)
 
-    blob_name = f"{subtopic_id}/{unique_filename}"
-
-    content = file.file.read(MAX_FILE_SIZE + 1)
-
-    if len(content) > MAX_FILE_SIZE:
+    if len(content) > settings.MAX_FILE_SIZE:
         raise HTTPException(
             status_code=413,
             detail="File size exceeds 10 MB"
         )
 
-    blob_client = CONTAINER_CLIENT.get_blob_client(blob_name)
+    unique_filename = f"{uuid4().hex}{extension}"
+    relative_path = f"{subtopic_id}/{unique_filename}"
+    file_path = _resolve_storage_path(relative_path)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    file_path.write_bytes(content)
 
-    blob_client.upload_blob(
-        content,
-        overwrite=False,
-        content_settings=ContentSettings(
-            content_type=file.content_type
-        )
-    )
-
-    return blob_name
+    return relative_path
 
 
-def get_document(blob_name: str):
+def get_document(storage_path: str) -> tuple[bytes, str]:
 
-    blob_client = CONTAINER_CLIENT.get_blob_client(blob_name)
+    file_path = _resolve_storage_path(storage_path)
 
-    try:
-        properties = blob_client.get_blob_properties()
-        content = blob_client.download_blob().readall()
-
-        content_type = (
-            properties.content_settings.content_type
-            or "application/octet-stream"
-        )
-
-        return content, content_type
-
-    except ResourceNotFoundError:
+    if not file_path.is_file():
         raise HTTPException(
             status_code=404,
             detail="Document file not found"
         )
 
+    content = file_path.read_bytes()
+    content_type = ALLOWED_CONTENT_TYPES.get(
+        file_path.suffix.lower(),
+        "application/octet-stream"
+    )
 
-def delete_document(blob_name: str):
+    return content, content_type
 
-    blob_client = CONTAINER_CLIENT.get_blob_client(blob_name)
 
-    try:
-        blob_client.delete_blob()
+def delete_document(storage_path: str) -> None:
 
-    except ResourceNotFoundError:
-        pass
+    file_path = _resolve_storage_path(storage_path)
+    file_path.unlink(missing_ok=True)

@@ -15,4 +15,7 @@ wheels/
 # SQLite database
 *.db
 
+# Local uploaded documents
+uploads/
+
 test.md

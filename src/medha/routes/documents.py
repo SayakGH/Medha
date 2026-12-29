@@ -29,7 +29,7 @@ from medha.services.course_lock import ensure_course_editable
 from medha.services.document_service import (
     save_document,
     get_document,
-    delete_document as delete_blob_document
+    delete_document as delete_local_document
 )
 
 from urllib.parse import quote
@@ -82,7 +82,7 @@ def upload_document(
 
     except Exception:
         db.rollback()
-        delete_blob_document(storage_path)
+        delete_local_document(storage_path)
         raise
 
     return document
@@ -188,7 +188,7 @@ def delete_document(
 
     storage_path = document.storage_path
 
-    delete_blob_document(storage_path)
+    delete_local_document(storage_path)
 
     db.delete(document)
 
