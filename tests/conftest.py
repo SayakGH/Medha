@@ -1,13 +1,26 @@
+import os
+
+os.environ.setdefault("DATABASE_URL", "sqlite:///./test_medha.db")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from medha import models
+from medha.config import settings
 from medha.database import Base, get_db
 from medha.main import app
 from medha.models.user import User
 from medha.security.password import hash_password
+
+
+@pytest.fixture(autouse=True)
+def isolated_upload_dir(tmp_path, monkeypatch):
+    upload_dir = tmp_path / "uploads"
+    monkeypatch.setattr(settings, "UPLOAD_DIR", upload_dir)
+    return upload_dir
 
 
 @pytest.fixture()
