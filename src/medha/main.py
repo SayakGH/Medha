@@ -11,10 +11,10 @@ from medha.routes import (
     subtopics,
     documents,
     initial_quiz,
-    chat
+    assessment,
+    chat,
+    practice,
 )
-from medha.routes import assessment
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -71,6 +71,11 @@ app.include_router(
 app.include_router(
     chat.router,
     tags=["Course RAG Chat"]
+)
+
+app.include_router(
+    practice.router,
+    tags=["Adaptive Practice"],
 )
 
 
