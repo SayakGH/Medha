@@ -11,6 +11,8 @@ class DocumentResponse(BaseModel):
     content_type: str
     uploaded_by: int
     uploaded_at: datetime
+    ingestion_status: str
+    ingestion_error: str | None = None
 
     model_config = ConfigDict(
         from_attributes=True

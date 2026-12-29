@@ -5,7 +5,8 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
-    String
+    String,
+    Text
 )
 
 from sqlalchemy.orm import relationship
@@ -42,6 +43,17 @@ class Document(Base):
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         nullable=False
+    )
+
+    ingestion_status = Column(
+        String(20),
+        default="pending",
+        nullable=False
+    )
+
+    ingestion_error = Column(
+        Text,
+        nullable=True
     )
 
     subtopic = relationship(

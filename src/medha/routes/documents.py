@@ -1,6 +1,7 @@
 
 from fastapi import (
     APIRouter,
+    BackgroundTasks,
     Depends,
     File,
     HTTPException,
@@ -8,7 +9,7 @@ from fastapi import (
     status
 )
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from medha.database import get_db
 
@@ -31,6 +32,10 @@ from medha.services.document_service import (
     get_document,
     delete_document as delete_local_document
 )
+from medha.services.ingestion_service import (
+    delete_document_vectors,
+    ingest_document
+)
 
 from urllib.parse import quote
 
@@ -44,6 +49,7 @@ router = APIRouter()
 )
 def upload_document(
     subtopic_id: int,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin)
@@ -84,6 +90,13 @@ def upload_document(
         db.rollback()
         delete_local_document(storage_path)
         raise
+
+    session_factory = sessionmaker(
+        autocommit=False,
+        autoflush=False,
+        bind=db.get_bind(),
+    )
+    background_tasks.add_task(ingest_document, document.id, session_factory)
 
     return document
 
@@ -188,6 +201,7 @@ def delete_document(
 
     storage_path = document.storage_path
 
+    delete_document_vectors(document.id)
     delete_local_document(storage_path)
 
     db.delete(document)

@@ -8,6 +8,7 @@ from medha.models.assessment import (
     InitialQuizAttempt,
     InitialQuizAnswer
 )
+from medha.models.chat import ChatConversation
 
 __all__ = [
     "User",
@@ -17,5 +18,6 @@ __all__ = [
     "Document",
     "InitialQuizQuestion",
     "InitialQuizAttempt",
-    "InitialQuizAnswer"
+    "InitialQuizAnswer",
+    "ChatConversation"
 ]

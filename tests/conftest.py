@@ -19,8 +19,38 @@ from medha.security.password import hash_password
 @pytest.fixture(autouse=True)
 def isolated_upload_dir(tmp_path, monkeypatch):
     upload_dir = tmp_path / "uploads"
+    chroma_dir = tmp_path / "chroma_db"
+    checkpoint_db = tmp_path / "chat_checkpoints.db"
     monkeypatch.setattr(settings, "UPLOAD_DIR", upload_dir)
+    monkeypatch.setattr(settings, "CHROMA_PERSIST_DIR", chroma_dir)
+    monkeypatch.setattr(settings, "CHAT_CHECKPOINT_DB_PATH", checkpoint_db)
     return upload_dir
+
+
+@pytest.fixture(autouse=True)
+def fake_embeddings(monkeypatch):
+    from langchain_core.embeddings import Embeddings
+
+    class DeterministicFakeEmbeddings(Embeddings):
+        def _embed(self, text: str) -> list[float]:
+            vec = [0.0] * 16
+            for idx, ch in enumerate(text.encode("utf-8")):
+                vec[idx % 16] += float(ch)
+            norm = sum(v * v for v in vec) ** 0.5 or 1.0
+            return [v / norm for v in vec]
+
+        def embed_documents(self, texts: list[str]) -> list[list[float]]:
+            return [self._embed(t) for t in texts]
+
+        def embed_query(self, text: str) -> list[float]:
+            return self._embed(text)
+
+    fake = DeterministicFakeEmbeddings()
+    monkeypatch.setattr(
+        "medha.services.ingestion_service.get_embedding_model",
+        lambda: fake,
+    )
+    return fake
 
 
 @pytest.fixture()
