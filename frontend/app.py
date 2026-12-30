@@ -1161,33 +1161,45 @@ def render_chat_tab() -> None:
             st.session_state.chat_messages = []
             st.rerun()
 
-    for msg in st.session_state.chat_messages:
-        role = "assistant" if msg["role"] in ("assistant", "ai") else "user"
-        with st.chat_message(role):
-            st.markdown(msg["content"])
-            sources = msg.get("sources") or []
-            if sources:
-                with st.expander(f"Sources ({len(sources)})"):
-                    for src in sources:
-                        st.write(
-                            f"- **{src['filename']}** "
-                            f"(doc #{src['document_id']}, subtopic #{src['subtopic_id']})"
-                        )
+    with st.container(height=500, border=False):
+        chat_container = st.container(height=450)
+    with chat_container:
+        for msg in st.session_state.chat_messages:
+                role = "assistant" if msg["role"] in ("assistant", "ai") else "user"
+                with st.chat_message(role):
+                    st.markdown(msg["content"])
+                    sources = msg.get("sources") or []
+                    if sources:
+                        with st.expander(f"Sources ({len(sources)})"):
+                            for src in sources:
+                                st.write(
+                                    f"- **{src['filename']}** "
+                                    f"(doc #{src['document_id']}, subtopic #{src['subtopic_id']})"
+                                )
 
     prompt = st.chat_input("Ask a question about this course's documents...")
     if prompt:
-        st.session_state.chat_messages.append({"role": "user", "content": prompt})
-        ok, data = api_request(
-            "POST",
-            f"/courses/{course['id']}/chat",
-            json_body={
-                "message": prompt,
-                "conversation_id": st.session_state.chat_conversation_id,
-                "subtopic_id": filter_subtopic_id,
-            },
-            timeout=60.0,
-        )
+        print(f"STREAMLIT RECEIVED QUERY: {prompt}")
+
+        # Display the submitted question immediately.
+        with chat_container:
+            with st.chat_message("user"):
+                st.markdown(prompt)
+
+        with st.spinner("Generating response..."):
+            ok, data = api_request(
+                "POST",
+                f"/courses/{course['id']}/chat",
+                json_body={
+                    "message": prompt,
+                    "conversation_id": st.session_state.chat_conversation_id,
+                    "subtopic_id": filter_subtopic_id,
+                },
+                timeout=60.0,
+            )
+
         if ok:
+            st.session_state.chat_messages.append({"role": "user", "content": prompt})
             st.session_state.chat_conversation_id = data["conversation_id"]
             st.session_state.pending_conv_sync = True
             st.session_state.chat_messages.append(
@@ -1198,9 +1210,20 @@ def render_chat_tab() -> None:
                 }
             )
             load_conversations(course["id"])
-            st.rerun()
+
+            # Render now instead of rerunning immediately after submission.
+            with chat_container:
+                with st.chat_message("assistant"):
+                    st.markdown(data["answer"])
+                    sources = data.get("sources") or []
+                    if sources:
+                        with st.expander(f"Sources ({len(sources)})"):
+                            for src in sources:
+                                st.write(
+                                    f"- **{src['filename']}** "
+                                    f"(doc #{src['document_id']}, subtopic #{src['subtopic_id']})"
+                                )
         else:
-            st.session_state.chat_messages.pop()
             st.error(data)
 
 
