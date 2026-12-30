@@ -1,12 +1,19 @@
 from typing import Literal
 from pydantic import BaseModel, Field
 
+
 class TopicsRequest(BaseModel):
     topic_ids: list[int] = Field(min_length=1)
+
+
+class PracticeStartRequest(TopicsRequest):
+    question_count: Literal[5, 10, 15, 20] = 10
+
 
 class AnswerRequest(BaseModel):
     question_id: int
     selected_option: Literal["A", "B", "C", "D"]
+
 
 class QuestionPublic(BaseModel):
     id: int
@@ -16,16 +23,22 @@ class QuestionPublic(BaseModel):
     question: str
     options: dict[str, str]
 
+
 class PracticeStart(BaseModel):
     session_id: str
     status: str
     topic_ids: list[int]
+    question_count: int
+
 
 class AnswerResult(BaseModel):
     correct: bool
     explanation: str
     next_difficulty: str
     answered_count: int
+    question_count: int
+    session_finished: bool = False
+
 
 class TopicMetric(BaseModel):
     subtopic_id: int
@@ -35,6 +48,7 @@ class TopicMetric(BaseModel):
     attempted: int
     correct: int
     classification: str
+
 
 class PracticeReport(BaseModel):
     session_id: str
