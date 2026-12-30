@@ -20,3 +20,4 @@ uploads/
 chroma_db/
 
 test.md
+rag_cache.db
