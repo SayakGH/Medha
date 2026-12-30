@@ -28,6 +28,8 @@ dependencies = [
     "pytest>=9.2.0",
     "httpx2>=2.18.2",
     "streamlit>=1.69.0",
+    "tenacity>=9.1.4",
+    "pybreaker>=1.4.1",
 ]
 
 [project.scripts]
