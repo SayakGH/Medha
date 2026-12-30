@@ -1,4 +1,4 @@
-from typing import Literal
+﻿from typing import Literal
 
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field, model_validator
@@ -10,7 +10,7 @@ from langchain_core.messages import (
 
 from medha.models.subtopic import Subtopic
 
-from ..tools.content_tools import get_approved_content
+from medha.tools.agentic.content_tools import get_approved_content
 
 from .question_validation_service import (
     validate_generated_question,

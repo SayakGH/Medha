@@ -6,7 +6,7 @@ from medha.services.progress_service import (
 from medha.models.subtopic import Subtopic
 
 from ..state import LearningState
-from ..services.adaptive_evaluation_service import (
+from medha.services.agentic.adaptive_evaluation_service import (
     evaluate_adaptive_answer,
 )
 

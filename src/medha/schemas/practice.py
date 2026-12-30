@@ -53,7 +53,20 @@ class TopicMetric(BaseModel):
 class PracticeReport(BaseModel):
     session_id: str
     status: str
+
+    # Question allocation
+    total_questions: int
     total_answered: int
+    unattempted: int
+
+    # Performance
     correct: int
+    incorrect: int
     accuracy: float | None
+
+    # Completion
+    completion_percentage: float
+    finished_early: bool
+
+    # Subtopic performance
     topics: list[TopicMetric]

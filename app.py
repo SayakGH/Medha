@@ -1241,15 +1241,119 @@ def render_topic_metrics(topics: list[dict[str, Any]], subtopic_map: dict[int, d
             c3.metric("Improvement", delta_str)
 
 
-def render_practice_report_view(report: dict[str, Any], subtopic_map: dict[int, dict[str, Any]]) -> None:
+def render_practice_report_view(
+    report: dict[str, Any],
+    subtopic_map: dict[int, dict[str, Any]],
+) -> None:
+    """Display practice performance and completion separately."""
+
     st.markdown("### Adaptive Practice Report")
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Answered", report["total_answered"])
-    m2.metric("Correct", report["correct"])
-    m3.metric("Accuracy", _fmt_acc(report.get("accuracy")))
-    m4.metric("Status", report["status"])
-    st.caption(f"Session ID: {report['session_id']}")
-    render_topic_metrics(report.get("topics", []), subtopic_map)
+
+    total = int(report["total_questions"])
+    attempted = int(report["total_answered"])
+    correct = int(report["correct"])
+    incorrect = int(report["incorrect"])
+    unattempted = int(report["unattempted"])
+
+    completion = float(report["completion_percentage"])
+    completion = min(max(completion, 0.0), 100.0)
+
+    # =====================================================
+    # QUESTION SUMMARY
+    # =====================================================
+
+    st.markdown("#### Question Summary")
+
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric("Selected Questions", total)
+    c2.metric("Attempted", attempted)
+    c3.metric("Unattempted", unattempted)
+
+    c4, c5 = st.columns(2)
+
+    c4.metric("Correct", correct)
+    c5.metric("Incorrect", incorrect)
+
+    st.caption(
+        f"Score: {correct}/{total} selected questions"
+        if total > 0
+        else "No questions selected"
+    )
+
+    # =====================================================
+    # PERFORMANCE
+    # =====================================================
+
+    st.markdown("#### Performance")
+
+    p1, p2 = st.columns(2)
+
+    p1.metric(
+        "Attempted Accuracy",
+        _fmt_acc(report.get("accuracy")),
+    )
+
+    p2.metric(
+        "Completion",
+        f"{completion:.1f}%",
+    )
+
+    st.progress(
+        completion / 100.0,
+        text=f"{attempted} of {total} questions completed",
+    )
+
+    st.caption(
+        "Attempted accuracy measures correct answers among "
+        "questions answered. Completion measures how much "
+        "of the selected practice session was attempted."
+    )
+
+    # =====================================================
+    # SESSION STATUS
+    # =====================================================
+
+    st.markdown("#### Session Status")
+
+    if report["finished_early"]:
+        st.warning(
+            f"Session finished early. "
+            f"{unattempted} questions were not attempted."
+        )
+
+    elif report["status"] == "finished":
+        st.success(
+            "All selected practice questions completed!"
+        )
+
+    else:
+        st.info(
+            "Practice session is still active."
+        )
+
+    st.caption(
+        f"Session ID: {report['session_id']}"
+    )
+
+    # =====================================================
+    # SUBTOPIC PERFORMANCE
+    # =====================================================
+
+    st.markdown("#### Subtopic Performance")
+
+    topics = report.get("topics", [])
+
+    if topics:
+        render_topic_metrics(
+            topics,
+            subtopic_map,
+        )
+    else:
+        st.info(
+            "No subtopic performance data is available "
+            "for this session."
+        )
 
 
 def render_practice_tab(is_admin: bool) -> None:
