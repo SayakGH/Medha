@@ -1,51 +1,51 @@
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_google_genai import ChatGoogleGenerativeAI
-from medha.database.semantic_cache import SemanticCache
-from medha.services.embedding_service import get_embedding_model
-from medha.config import settings
-from medha.services.ingestion_service import get_vector_store
-from medha.workflow.rag_workflow.prompt import build_rag_system_prompt
-from medha.workflow.rag_workflow.state import RagChatState
+"""RAG workflow nodes with retrieval caching and LLM fallback."""
+
 import json
 import time
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_groq import ChatGroq
-from langchain_core.messages import AIMessage
+
+from medha.config import settings
 from medha.database.disk_cache import DiskCache
+from medha.services.ingestion_service import get_vector_store
+from medha.services.llm_service import invoke_llm
+from medha.workflow.rag_workflow.prompt import build_rag_system_prompt
+from medha.workflow.rag_workflow.state import RagChatState
+
+
+# Cache configuration
 retrieval_cache = DiskCache()
-
-RETRIEVAL_CACHE_TTL = 24 * 60 * 60
-semantic_cache = SemanticCache(threshold=0.80)
-def get_chat_llm():
-    """Return the configured chat LLM."""
-    if not settings.GOOGLE_API_KEY:
-        raise RuntimeError("GOOGLE_API_KEY is required for the RAG chatbot")
-    return ChatGoogleGenerativeAI(
-        model=settings.GOOGLE_CHAT_MODEL,
-        google_api_key=settings.GOOGLE_API_KEY,
-    )
-
+RETRIEVAL_CACHE_TTL = 24 * 60 * 60  # 24 hours
 
 def extract_text(content: object) -> str:
-    """Normalize LangChain message content into plain text."""
+    """Convert LangChain message content into plain text."""
+
     if isinstance(content, str):
         return content
+
     if isinstance(content, list):
         parts = []
+
         for item in content:
             if isinstance(item, dict) and "text" in item:
                 parts.append(str(item["text"]))
             else:
                 parts.append(str(item))
+
         return "\n".join(parts)
+
     return str(content)
 
 def contextualize_query(state: RagChatState) -> str:
-    """Classify and rewrite follow-up questions using Groq."""
+    """Rewrite follow-up questions into standalone questions using Groq."""
 
     messages = state["messages"]
 
     user_messages = [
-        m for m in messages if isinstance(m, HumanMessage)
+        message
+        for message in messages
+        if isinstance(message, HumanMessage)
     ]
 
     if not user_messages:
@@ -53,23 +53,23 @@ def contextualize_query(state: RagChatState) -> str:
 
     query = extract_text(user_messages[-1].content)
 
-    # No conversation history: no rewriting required.
+    # First question doesn't require contextualization
     if len(user_messages) == 1:
         return query
 
-    # Use only recent conversation history.
+    # Include the last six messages as conversation history
     history = "\n".join(
-        f"{m.type}: {extract_text(m.content)}"
-        for m in messages[:-1][-6:]
+        f"{message.type}: {extract_text(message.content)}"
+        for message in messages[:-1][-6:]
     )
 
     llm = ChatGroq(
-    model=settings.GROQ_MODEL,
-    api_key=settings.GROQ_API_KEY,
-    temperature=0,
-    max_tokens=300,
-    reasoning_effort="low",
-)
+        model=settings.GROQ_CHAT_MODEL,
+        api_key=settings.GROQ_API_KEY,
+        temperature=0,
+        max_tokens=300,
+        reasoning_effort="low",
+    )
 
     prompt = (
         "You are a query classification and rewriting assistant.\n"
@@ -78,7 +78,7 @@ def contextualize_query(state: RagChatState) -> str:
         "1. If the question is standalone, return it unchanged.\n"
         "2. If it is a follow-up, rewrite it into a standalone question.\n"
         "3. Preserve the original meaning and include the specific topic, "
-"class, or concept from the conversation when needed.\n"
+        "class, or concept from the conversation when needed.\n"
         "4. Do not answer the question.\n"
         "5. Return ONLY the final standalone question.\n\n"
         f"Conversation history:\n{history}\n\n"
@@ -86,7 +86,6 @@ def contextualize_query(state: RagChatState) -> str:
     )
 
     try:
-    
         start = time.perf_counter()
 
         response = llm.invoke([
@@ -94,48 +93,48 @@ def contextualize_query(state: RagChatState) -> str:
         ])
 
         latency = time.perf_counter() - start
-        print(f"Groq rewriting latency: {latency:.3f} seconds")
 
         rewritten_query = extract_text(response.content).strip()
 
-        rewritten_query = extract_text(response.content).strip()
+        print(f"Query rewriting latency: {latency:.3f} seconds")
         print(f"Original query: {query}")
         print(f"Rewritten query: {rewritten_query}")
-        return rewritten_query or query
 
-    except Exception:
-        # Avoid reusing potentially incorrect cached follow-up context.
+        return rewritten_query
+
+    except Exception as exc:
         raise RuntimeError(
             "Query contextualization failed. Please retry."
-        )
+        ) from exc
 
-    
 def retrieve_node(state: RagChatState) -> dict:
-    """Retrieve course chunks using exact and semantic disk caching."""
+    """Retrieve relevant document chunks with exact retrieval caching."""
 
-    user_messages = [
-        m for m in state["messages"]
-        if isinstance(m, HumanMessage)
-    ]
-
+    # Step 1: Prepare query
     query = contextualize_query(state)
 
+    # Step 2: Generate cache key
     cache_data = json.dumps(
         {
             "query": query,
             "course_id": state["course_id"],
             "subtopic_id": state.get("subtopic_id"),
             "k": 4,
+            "embedding_provider": settings.EMBEDDING_PROVIDER,
+            "embedding_model": settings.GOOGLE_EMBEDDING_MODEL,
         },
         sort_keys=True,
     )
 
-    # 1. Exact retrieval cache
+    # Step 3: Check retrieval cache
     cached = retrieval_cache.get("retrieval", cache_data)
 
     if cached is not None:
-        if time.time() - cached["timestamp"] < RETRIEVAL_CACHE_TTL:
+        cache_age = time.time() - cached["timestamp"]
+
+        if cache_age < RETRIEVAL_CACHE_TTL:
             print("Retrieval cache HIT")
+
             return {
                 "context": cached["context"],
                 "sources": cached["sources"],
@@ -143,19 +142,7 @@ def retrieve_node(state: RagChatState) -> dict:
 
     print("Retrieval cache MISS")
 
-    # 2. Semantic cache (only for likely self-contained questions)
-    query_embedding = None
-
-    namespace = (
-        f"semantic_retrieval:"
-        f"{settings.EMBEDDING_PROVIDER}:"
-        f"{settings.GOOGLE_EMBEDDING_MODEL}:"
-        f"course_{state['course_id']}:"
-        f"subtopic_{state.get('subtopic_id')}:"
-        f"k4"
-    )
-
-    # # 3. Existing ChromaDB retrieval
+    # Step 4: Build metadata filter
     if state.get("subtopic_id") is not None:
         metadata_filter = {
             "$and": [
@@ -164,59 +151,54 @@ def retrieve_node(state: RagChatState) -> dict:
             ]
         }
     else:
-        metadata_filter = {"course_id": state["course_id"]}
+        metadata_filter = {
+            "course_id": state["course_id"]
+        }
 
-    if query_embedding is not None:
-        docs = get_vector_store().similarity_search_by_vector(
-        query_embedding,
-        k=4,
-        filter=metadata_filter,
-    )
-    else:
-        docs = get_vector_store().similarity_search(
+    # Step 5: Retrieve documents from ChromaDB
+    docs = get_vector_store().similarity_search(
         query,
         k=4,
         filter=metadata_filter,
     )
 
+    # Step 6: Extract context and source metadata
     context_blocks = []
     sources = []
     seen_doc_ids = set()
 
     for doc in docs:
-        meta = doc.metadata or {}
-        filename = meta.get("filename", "unknown")
+        metadata = doc.metadata or {}
+
+        filename = metadata.get("filename", "unknown")
+        document_id = metadata.get("document_id")
+        subtopic_id = metadata.get("subtopic_id")
 
         context_blocks.append(
             f"[Source: {filename}]\n{doc.page_content}"
         )
 
-        doc_id = meta.get("document_id")
-        sub_id = meta.get("subtopic_id")
-
+        # Avoid duplicate source entries
         if (
-            doc_id is not None
-            and sub_id is not None
-            and doc_id not in seen_doc_ids
+            document_id is not None
+            and subtopic_id is not None
+            and document_id not in seen_doc_ids
         ):
-            seen_doc_ids.add(doc_id)
+            seen_doc_ids.add(document_id)
 
-            sources.append(
-                {
-                    "document_id": int(doc_id),
-                    "subtopic_id": int(sub_id),
-                    "filename": str(filename),
-                }
-            )
+            sources.append({
+                "document_id": int(document_id),
+                "subtopic_id": int(subtopic_id),
+                "filename": str(filename),
+            })
 
-    context = "\n\n---\n\n".join(context_blocks)
-
+    # Step 7: Build retrieval result
     result = {
-        "context": context,
+        "context": "\n\n---\n\n".join(context_blocks),
         "sources": sources,
     }
 
-    # 4. Save exact retrieval result
+    # Step 8: Store result in cache
     retrieval_cache.set(
         "retrieval",
         cache_data,
@@ -225,36 +207,42 @@ def retrieve_node(state: RagChatState) -> dict:
             "timestamp": time.time(),
         },
     )
+
     return result
 
-
-
 def generate_node(state: RagChatState) -> dict:
-    """Generate an answer using exact response caching."""
+    """Generate an answer using LLM fallback and exact response caching."""
 
-    system_prompt = build_rag_system_prompt(state.get("context", ""))
+    # Step 1: Build LLM messages
+    system_prompt = build_rag_system_prompt(
+        state.get("context", "")
+    )
 
     messages = [
         SystemMessage(content=system_prompt),
         *state["messages"],
     ]
 
-    # Build a cache key from the complete LLM input.
+    # Step 2: Generate response cache key
     cache_data = json.dumps(
         {
-            "model": settings.GOOGLE_CHAT_MODEL,
+            "primary_model": settings.GOOGLE_CHAT_MODEL,
+            "fallback_model": settings.GROQ_CHAT_MODEL,
+            "google_enabled": bool(settings.GOOGLE_API_KEY),
+            "groq_enabled": bool(settings.GROQ_API_KEY),
             "messages": [
                 {
-                    "type": msg.type,
-                    "content": msg.content,
+                    "type": message.type,
+                    "content": message.content,
                 }
-                for msg in messages
+                for message in messages
             ],
         },
         sort_keys=True,
         default=str,
     )
 
+    # Step 3: Check exact response cache
     cached_answer = retrieval_cache.get(
         "exact_response",
         cache_data,
@@ -271,20 +259,22 @@ def generate_node(state: RagChatState) -> dict:
 
     print("Exact response cache MISS")
 
-    llm = get_chat_llm()
-
+    # Step 4: Generate answer using LLM fallback service
     start = time.perf_counter()
 
-    response = llm.invoke(messages)
+    response = invoke_llm(messages)
 
     latency = time.perf_counter() - start
-    print(f"Gemini generation latency: {latency:.3f} seconds")
 
+    print(f"LLM generation latency: {latency:.3f} seconds")
+
+    # Step 5: Cache generated response
     retrieval_cache.set(
         "exact_response",
         cache_data,
         extract_text(response.content),
     )
 
-    return {"messages": [response]}
-
+    return {
+        "messages": [response]
+    }
