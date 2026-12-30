@@ -8,6 +8,7 @@ from medha.workflow.rag_workflow.prompt import build_rag_system_prompt
 from medha.workflow.rag_workflow.state import RagChatState
 import json
 import time
+from langchain_groq import ChatGroq
 from langchain_core.messages import AIMessage
 from medha.database.disk_cache import DiskCache
 retrieval_cache = DiskCache()
@@ -38,7 +39,77 @@ def extract_text(content: object) -> str:
         return "\n".join(parts)
     return str(content)
 
+def contextualize_query(state: RagChatState) -> str:
+    """Classify and rewrite follow-up questions using Groq."""
 
+    messages = state["messages"]
+
+    user_messages = [
+        m for m in messages if isinstance(m, HumanMessage)
+    ]
+
+    if not user_messages:
+        return ""
+
+    query = extract_text(user_messages[-1].content)
+
+    # No conversation history: no rewriting required.
+    if len(user_messages) == 1:
+        return query
+
+    # Use only recent conversation history.
+    history = "\n".join(
+        f"{m.type}: {extract_text(m.content)}"
+        for m in messages[:-1][-6:]
+    )
+
+    llm = ChatGroq(
+    model=settings.GROQ_MODEL,
+    api_key=settings.GROQ_API_KEY,
+    temperature=0,
+    max_tokens=300,
+    reasoning_effort="low",
+)
+
+    prompt = (
+        "You are a query classification and rewriting assistant.\n"
+        "Determine whether the latest question depends on conversation history.\n\n"
+        "Rules:\n"
+        "1. If the question is standalone, return it unchanged.\n"
+        "2. If it is a follow-up, rewrite it into a standalone question.\n"
+        "3. Preserve the original meaning and include the specific topic, "
+"class, or concept from the conversation when needed.\n"
+        "4. Do not answer the question.\n"
+        "5. Return ONLY the final standalone question.\n\n"
+        f"Conversation history:\n{history}\n\n"
+        f"Latest question: {query}"
+    )
+
+    try:
+    
+        start = time.perf_counter()
+
+        response = llm.invoke([
+            HumanMessage(content=prompt)
+        ])
+
+        latency = time.perf_counter() - start
+        print(f"Groq rewriting latency: {latency:.3f} seconds")
+
+        rewritten_query = extract_text(response.content).strip()
+
+        rewritten_query = extract_text(response.content).strip()
+        print(f"Original query: {query}")
+        print(f"Rewritten query: {rewritten_query}")
+        return rewritten_query or query
+
+    except Exception:
+        # Avoid reusing potentially incorrect cached follow-up context.
+        raise RuntimeError(
+            "Query contextualization failed. Please retry."
+        )
+
+    
 def retrieve_node(state: RagChatState) -> dict:
     """Retrieve course chunks using exact and semantic disk caching."""
 
@@ -47,7 +118,7 @@ def retrieve_node(state: RagChatState) -> dict:
         if isinstance(m, HumanMessage)
     ]
 
-    query = extract_text(user_messages[-1].content) if user_messages else ""
+    query = contextualize_query(state)
 
     cache_data = json.dumps(
         {
@@ -73,7 +144,6 @@ def retrieve_node(state: RagChatState) -> dict:
     print("Retrieval cache MISS")
 
     # 2. Semantic cache (only for likely self-contained questions)
-    use_semantic_cache = not is_follow_up(query)
     query_embedding = None
 
     namespace = (
@@ -85,36 +155,7 @@ def retrieve_node(state: RagChatState) -> dict:
         f"k4"
     )
 
-    if use_semantic_cache:
-        embedding_model = get_embedding_model()
-        query_embedding = embedding_model.embed_query(query)
-
-        semantic_result = semantic_cache.get(
-            namespace,
-            query_embedding,
-        )
-
-        if semantic_result is not None:
-            print("Semantic cache HIT")
-
-            retrieval_cache.set(
-                "retrieval",
-                cache_data,
-                {
-                    "context": semantic_result["context"],
-                    "sources": semantic_result["sources"],
-                    "timestamp": time.time(),
-                },
-            )
-
-            return {
-                "context": semantic_result["context"],
-                "sources": semantic_result["sources"],
-            }
-
-        print("Semantic cache MISS")
-
-    # 3. Existing ChromaDB retrieval
+    # # 3. Existing ChromaDB retrieval
     if state.get("subtopic_id") is not None:
         metadata_filter = {
             "$and": [
@@ -184,16 +225,6 @@ def retrieve_node(state: RagChatState) -> dict:
             "timestamp": time.time(),
         },
     )
-
-    # 5. Save semantic retrieval result
-    if use_semantic_cache and query_embedding is not None:
-        semantic_cache.set(
-            namespace,
-            query,
-            query_embedding,
-            result,
-        )
-
     return result
 
 
@@ -241,7 +272,13 @@ def generate_node(state: RagChatState) -> dict:
     print("Exact response cache MISS")
 
     llm = get_chat_llm()
+
+    start = time.perf_counter()
+
     response = llm.invoke(messages)
+
+    latency = time.perf_counter() - start
+    print(f"Gemini generation latency: {latency:.3f} seconds")
 
     retrieval_cache.set(
         "exact_response",
@@ -251,21 +288,3 @@ def generate_node(state: RagChatState) -> dict:
 
     return {"messages": [response]}
 
-
-def is_follow_up(query: str) -> bool:
-    """Conservatively identify obvious context-dependent questions."""
-    text = query.lower().strip()
-
-    follow_up_phrases = (
-        "explain it",
-        "tell me more",
-        "give me more",
-        "what about it",
-        "how does it",
-        "why is it",
-        "what are its",
-        "give me examples",
-        "give me two examples",
-    )
-
-    return any(text.startswith(phrase) for phrase in follow_up_phrases)
