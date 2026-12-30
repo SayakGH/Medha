@@ -2,7 +2,7 @@ from medha.database import SessionLocal
 from medha.models.practice import PracticeSession
 
 from ..state import LearningState
-from ..services.adaptive_generation_service import generate_next_question
+from medha.services.agentic.adaptive_generation_service import generate_next_question
 
 
 def quiz_generator_node(state: LearningState) -> dict:

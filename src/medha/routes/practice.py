@@ -22,7 +22,7 @@ from medha.schemas.practice import (
 )
 
 from medha.services.progress_service import baseline, metrics
-from medha.agentic.graph import graph as agentic_graph
+from medha.workflow.agentic_workflow.graph import graph as agentic_graph
 
 
 router = APIRouter(tags=["Adaptive Practice"])
@@ -624,16 +624,38 @@ def report(
         for question in questions
     )
 
+    total_questions = session.question_count
+
+    unattempted = max(total_questions - count, 0)
+
+    incorrect = count - correct
+
+    completion_percentage = (
+        round(count / total_questions * 100, 2)
+        if total_questions > 0
+        else 0.0
+    )
+
+    finished_early = (
+        session.status == "finished"
+        and count < total_questions
+    )
+
     return PracticeReport(
         session_id=session.id,
         status=session.status,
+        total_questions=total_questions,
         total_answered=count,
+        unattempted=unattempted,
         correct=correct,
+        incorrect=incorrect,
         accuracy=(
             round(correct / count * 100, 2)
             if count
             else None
         ),
+        completion_percentage=completion_percentage,
+        finished_early=finished_early,
         topics=metrics(
             db,
             user.id,
