@@ -1,4 +1,4 @@
-def create_published_course_with_questions(client, admin_headers, sample_pdf_bytes):
+def create_published_course_with_questions(client, admin_headers):
     course_id = client.post(
         "/courses/",
         json={"title": "Assessment Course", "description": "Course for assessment"},
@@ -13,7 +13,7 @@ def create_published_course_with_questions(client, admin_headers, sample_pdf_byt
 
     client.post(
         f"/subtopics/{sub_id}/documents",
-        files={"file": ("core.pdf", sample_pdf_bytes, "application/pdf")},
+        files={"file": ("core.txt", b"Course notes for the assessment.", "text/plain")},
         headers=admin_headers,
     )
 
@@ -52,9 +52,9 @@ def create_published_course_with_questions(client, admin_headers, sample_pdf_byt
     return course_id, q1["id"], q2["id"]
 
 
-def test_assessment_start_and_submit_flow(client, admin_headers, learner_a_headers, sample_pdf_bytes):
+def test_assessment_start_and_submit_flow(client, admin_headers, learner_a_headers):
     course_id, q1_id, q2_id = create_published_course_with_questions(
-        client, admin_headers, sample_pdf_bytes
+        client, admin_headers
     )
 
     assert client.post(f"/courses/{course_id}/assessment/start", headers=admin_headers).status_code == 403
@@ -109,9 +109,9 @@ def test_assessment_start_and_submit_flow(client, admin_headers, learner_a_heade
     assert start_after.status_code == 409
 
 
-def test_assessment_reports_learner_and_admin(client, admin_headers, learner_a, learner_a_headers, learner_b_headers, sample_pdf_bytes):
+def test_assessment_reports_learner_and_admin(client, admin_headers, learner_a, learner_a_headers, learner_b_headers):
     course_id, q1_id, _ = create_published_course_with_questions(
-        client, admin_headers, sample_pdf_bytes
+        client, admin_headers
     )
 
     assert client.get(f"/courses/{course_id}/assessment/report", headers=learner_a_headers).status_code == 404

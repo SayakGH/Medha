@@ -1,4 +1,50 @@
-def test_publish_status_checks_completeness(client, admin_headers, learner_a_headers, draft_course, sample_pdf_bytes, sample_question_payload):
+from medha.models.document import Document
+
+
+def test_publish_waits_for_document_ingestion(
+    client, admin_headers, draft_course, sample_question_payload, db_session, monkeypatch
+):
+    monkeypatch.setattr("medha.routes.documents.ingest_document", lambda *_: None)
+    course_id = draft_course["id"]
+    subtopic_id = client.post(
+        f"/courses/{course_id}/subtopics",
+        json={"title": "Notes", "sequence_order": 1},
+        headers=admin_headers,
+    ).json()["id"]
+    document_id = client.post(
+        f"/subtopics/{subtopic_id}/documents",
+        files={"file": ("notes.txt", b"Usable course notes.", "text/plain")},
+        headers=admin_headers,
+    ).json()["id"]
+    client.post(
+        f"/subtopics/{subtopic_id}/questions",
+        json=sample_question_payload,
+        headers=admin_headers,
+    )
+
+    document = db_session.get(Document, document_id)
+    for ingestion_status in ("pending", "processing", "failed"):
+        document.ingestion_status = ingestion_status
+        db_session.commit()
+        status_response = client.get(
+            f"/courses/{course_id}/publish-status", headers=admin_headers
+        )
+        assert status_response.json()["can_publish"] is False
+        assert status_response.json()["subtopics"][0]["issues"] == [
+            f"Document {document_id} is not ready (ingestion status: {ingestion_status})"
+        ]
+        assert client.patch(
+            f"/courses/{course_id}/publish", headers=admin_headers
+        ).status_code == 400
+
+    document.ingestion_status = "completed"
+    db_session.commit()
+    assert client.patch(
+        f"/courses/{course_id}/publish", headers=admin_headers
+    ).status_code == 200
+
+
+def test_publish_status_checks_completeness(client, admin_headers, learner_a_headers, draft_course, sample_question_payload):
     course_id = draft_course["id"]
 
     assert client.get(f"/courses/{course_id}/publish-status", headers=learner_a_headers).status_code == 403
@@ -19,7 +65,7 @@ def test_publish_status_checks_completeness(client, admin_headers, learner_a_hea
 
     client.post(
         f"/subtopics/{sub_id}/documents",
-        files={"file": ("doc.pdf", sample_pdf_bytes, "application/pdf")},
+        files={"file": ("doc.txt", b"Course notes for this subtopic.", "text/plain")},
         headers=admin_headers,
     )
 
@@ -52,7 +98,7 @@ def test_publish_course_and_immutability_locking(client, admin_headers, learner_
 
     doc_id = client.post(
         f"/subtopics/{sub_id}/documents",
-        files={"file": ("doc.pdf", sample_pdf_bytes, "application/pdf")},
+        files={"file": ("doc.txt", b"Course notes for this subtopic.", "text/plain")},
         headers=admin_headers,
     ).json()["id"]
 

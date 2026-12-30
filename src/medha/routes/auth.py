@@ -5,7 +5,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from medha.config import REFRESH_TOKEN_EXPIRE_DAYS
+from medha.config import settings
 from medha.database import get_db
 from medha.middlewares.dependencies import get_current_user
 from medha.models import RefreshToken, User
@@ -72,7 +72,9 @@ def login(payload: UserLogin, db: Session = Depends(get_db)) -> TokenResponse:
 
     access_token = create_access_token(user.id)
     raw_refresh_token = create_refresh_token()
-    expires_at = datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    expires_at = datetime.now(timezone.utc) + timedelta(
+        days=settings.REFRESH_TOKEN_EXPIRE_DAYS
+    )
 
     db.add(
         RefreshToken(
@@ -127,7 +129,7 @@ def refresh(payload: RefreshTokenRequest, db: Session = Depends(get_db)) -> Toke
 
     new_access_token = create_access_token(user.id)
     new_raw_refresh_token = create_refresh_token()
-    new_expires_at = now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    new_expires_at = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
     db.add(
         RefreshToken(

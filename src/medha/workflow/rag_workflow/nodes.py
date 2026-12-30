@@ -4,13 +4,15 @@ import json
 import time
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from langchain_groq import ChatGroq
+from langchain_google_genai import ChatGoogleGenerativeAI
 
 from medha.config import settings
 from medha.database.disk_cache import DiskCache
 from medha.services.ingestion_service import get_vector_store
 from medha.services.llm_service import invoke_llm
+from medha.workflow.rag_workflow.hybrid_retrieval import hybrid_search
 from medha.workflow.rag_workflow.prompt import build_rag_system_prompt
+from medha.workflow.rag_workflow.reranking import rerank_documents
 from medha.workflow.rag_workflow.state import RagChatState
 
 
@@ -38,7 +40,7 @@ def extract_text(content: object) -> str:
     return str(content)
 
 def contextualize_query(state: RagChatState) -> str:
-    """Rewrite follow-up questions into standalone questions using Groq."""
+    """Rewrite follow-up questions into standalone questions using Google."""
 
     messages = state["messages"]
 
@@ -63,12 +65,10 @@ def contextualize_query(state: RagChatState) -> str:
         for message in messages[:-1][-6:]
     )
 
-    llm = ChatGroq(
-        model=settings.GROQ_CHAT_MODEL,
-        api_key=settings.GROQ_API_KEY,
-        temperature=0,
+    llm = ChatGoogleGenerativeAI(
+        model=settings.GOOGLE_CHAT_MODEL,
+        google_api_key=settings.GOOGLE_API_KEY,
         max_tokens=300,
-        reasoning_effort="low",
     )
 
     prompt = (
@@ -120,6 +120,9 @@ def retrieve_node(state: RagChatState) -> dict:
             "course_id": state["course_id"],
             "subtopic_id": state.get("subtopic_id"),
             "k": 4,
+            "retrieval_strategy": "hybrid_keyword_rrf_google_rerank_v2",
+            "rerank_model": settings.GOOGLE_CHAT_MODEL,
+            "rerank_enabled": bool(settings.GOOGLE_API_KEY),
             "embedding_provider": settings.EMBEDDING_PROVIDER,
             "embedding_model": settings.GOOGLE_EMBEDDING_MODEL,
         },
@@ -155,12 +158,9 @@ def retrieve_node(state: RagChatState) -> dict:
             "course_id": state["course_id"]
         }
 
-    # Step 5: Retrieve documents from ChromaDB
-    docs = get_vector_store().similarity_search(
-        query,
-        k=4,
-        filter=metadata_filter,
-    )
+    # Step 5: Fuse candidates, then rerank the best passages
+    candidates = hybrid_search(get_vector_store(), query, metadata_filter, k=12)
+    docs = rerank_documents(query, candidates, k=4)
 
     # Step 6: Extract context and source metadata
     context_blocks = []

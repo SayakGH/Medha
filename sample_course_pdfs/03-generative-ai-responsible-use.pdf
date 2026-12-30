@@ -1,0 +1,41 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 1040 >>
+stream
+BT /F1 18 Tf 50 750 Td (Using Generative AI Responsibly) Tj ET
+BT /F1 10 Tf 50 711 Td (Use generated text as a draft or aid, not as automatic proof. Verify factual claims with) Tj ET
+BT /F1 10 Tf 50 697 Td (reliable sources, especially for health, legal, financial, or safety decisions. If the) Tj ET
+BT /F1 10 Tf 50 683 Td (model cannot support a claim, say that the information is uncertain.) Tj ET
+BT /F1 10 Tf 50 655 Td (Avoid sharing private data unless the tool and its data handling are appropriate for that) Tj ET
+BT /F1 10 Tf 50 641 Td (information. Remove names, account details, or confidential text from examples when they) Tj ET
+BT /F1 10 Tf 50 627 Td (are not needed for the task.) Tj ET
+BT /F1 10 Tf 50 599 Td (Review outputs for unfair assumptions and missing perspectives. A model may reflect gaps) Tj ET
+BT /F1 10 Tf 50 585 Td (or biases in its training data. Human review is especially useful when an output affects) Tj ET
+BT /F1 10 Tf 50 571 Td (another person, such as a hiring decision or a student assessment.) Tj ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000311 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1402
+%%EOF

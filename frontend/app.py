@@ -1161,45 +1161,33 @@ def render_chat_tab() -> None:
             st.session_state.chat_messages = []
             st.rerun()
 
-    with st.container(height=500, border=False):
-        chat_container = st.container(height=450)
-    with chat_container:
-        for msg in st.session_state.chat_messages:
-                role = "assistant" if msg["role"] in ("assistant", "ai") else "user"
-                with st.chat_message(role):
-                    st.markdown(msg["content"])
-                    sources = msg.get("sources") or []
-                    if sources:
-                        with st.expander(f"Sources ({len(sources)})"):
-                            for src in sources:
-                                st.write(
-                                    f"- **{src['filename']}** "
-                                    f"(doc #{src['document_id']}, subtopic #{src['subtopic_id']})"
-                                )
+    for msg in st.session_state.chat_messages:
+        role = "assistant" if msg["role"] in ("assistant", "ai") else "user"
+        with st.chat_message(role):
+            st.markdown(msg["content"])
+            sources = msg.get("sources") or []
+            if sources:
+                with st.expander(f"Sources ({len(sources)})"):
+                    for src in sources:
+                        st.write(
+                            f"- **{src['filename']}** "
+                            f"(doc #{src['document_id']}, subtopic #{src['subtopic_id']})"
+                        )
 
     prompt = st.chat_input("Ask a question about this course's documents...")
     if prompt:
-        print(f"STREAMLIT RECEIVED QUERY: {prompt}")
-
-        # Display the submitted question immediately.
-        with chat_container:
-            with st.chat_message("user"):
-                st.markdown(prompt)
-
-        with st.spinner("Generating response..."):
-            ok, data = api_request(
-                "POST",
-                f"/courses/{course['id']}/chat",
-                json_body={
-                    "message": prompt,
-                    "conversation_id": st.session_state.chat_conversation_id,
-                    "subtopic_id": filter_subtopic_id,
-                },
-                timeout=60.0,
-            )
-
+        st.session_state.chat_messages.append({"role": "user", "content": prompt})
+        ok, data = api_request(
+            "POST",
+            f"/courses/{course['id']}/chat",
+            json_body={
+                "message": prompt,
+                "conversation_id": st.session_state.chat_conversation_id,
+                "subtopic_id": filter_subtopic_id,
+            },
+            timeout=60.0,
+        )
         if ok:
-            st.session_state.chat_messages.append({"role": "user", "content": prompt})
             st.session_state.chat_conversation_id = data["conversation_id"]
             st.session_state.pending_conv_sync = True
             st.session_state.chat_messages.append(
@@ -1210,20 +1198,9 @@ def render_chat_tab() -> None:
                 }
             )
             load_conversations(course["id"])
-
-            # Render now instead of rerunning immediately after submission.
-            with chat_container:
-                with st.chat_message("assistant"):
-                    st.markdown(data["answer"])
-                    sources = data.get("sources") or []
-                    if sources:
-                        with st.expander(f"Sources ({len(sources)})"):
-                            for src in sources:
-                                st.write(
-                                    f"- **{src['filename']}** "
-                                    f"(doc #{src['document_id']}, subtopic #{src['subtopic_id']})"
-                                )
+            st.rerun()
         else:
+            st.session_state.chat_messages.pop()
             st.error(data)
 
 
@@ -1264,246 +1241,613 @@ def render_topic_metrics(topics: list[dict[str, Any]], subtopic_map: dict[int, d
             c3.metric("Improvement", delta_str)
 
 
-def render_practice_report_view(report: dict[str, Any], subtopic_map: dict[int, dict[str, Any]]) -> None:
+def render_practice_report_view(
+    report: dict[str, Any],
+    subtopic_map: dict[int, dict[str, Any]],
+) -> None:
+    """Display practice performance and completion separately."""
+
     st.markdown("### Adaptive Practice Report")
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Answered", report["total_answered"])
-    m2.metric("Correct", report["correct"])
-    m3.metric("Accuracy", _fmt_acc(report.get("accuracy")))
-    m4.metric("Status", report["status"])
-    st.caption(f"Session ID: {report['session_id']}")
-    render_topic_metrics(report.get("topics", []), subtopic_map)
+
+    total = int(report["total_questions"])
+    attempted = int(report["total_answered"])
+    correct = int(report["correct"])
+    incorrect = int(report["incorrect"])
+    unattempted = int(report["unattempted"])
+
+    completion = float(report["completion_percentage"])
+    completion = min(max(completion, 0.0), 100.0)
+
+    # =====================================================
+    # QUESTION SUMMARY
+    # =====================================================
+
+    st.markdown("#### Question Summary")
+
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric("Selected Questions", total)
+    c2.metric("Attempted", attempted)
+    c3.metric("Unattempted", unattempted)
+
+    c4, c5 = st.columns(2)
+
+    c4.metric("Correct", correct)
+    c5.metric("Incorrect", incorrect)
+
+    st.caption(
+        f"Score: {correct}/{total} selected questions"
+        if total > 0
+        else "No questions selected"
+    )
+
+    # =====================================================
+    # PERFORMANCE
+    # =====================================================
+
+    st.markdown("#### Performance")
+
+    p1, p2 = st.columns(2)
+
+    p1.metric(
+        "Attempted Accuracy",
+        _fmt_acc(report.get("accuracy")),
+    )
+
+    p2.metric(
+        "Completion",
+        f"{completion:.1f}%",
+    )
+
+    st.progress(
+        completion / 100.0,
+        text=f"{attempted} of {total} questions completed",
+    )
+
+    st.caption(
+        "Attempted accuracy measures correct answers among "
+        "questions answered. Completion measures how much "
+        "of the selected practice session was attempted."
+    )
+
+    # =====================================================
+    # SESSION STATUS
+    # =====================================================
+
+    st.markdown("#### Session Status")
+
+    if report["finished_early"]:
+        st.warning(
+            f"Session finished early. "
+            f"{unattempted} questions were not attempted."
+        )
+
+    elif report["status"] == "finished":
+        st.success(
+            "All selected practice questions completed!"
+        )
+
+    else:
+        st.info(
+            "Practice session is still active."
+        )
+
+    st.caption(
+        f"Session ID: {report['session_id']}"
+    )
+
+    # =====================================================
+    # SUBTOPIC PERFORMANCE
+    # =====================================================
+
+    st.markdown("#### Subtopic Performance")
+
+    topics = report.get("topics", [])
+
+    if topics:
+        render_topic_metrics(
+            topics,
+            subtopic_map,
+        )
+    else:
+        st.info(
+            "No subtopic performance data is available "
+            "for this session."
+        )
 
 
 def render_practice_tab(is_admin: bool) -> None:
     st.subheader("Adaptive Practice")
+
     course = get_selected_course()
+
     if course is None:
         st.info("Select a course in the sidebar first.")
         return
 
     if is_admin:
-        st.info("Adaptive Practice is a learner feature. Sign in as a learner to start adaptive practice sessions.")
+        st.info("Adaptive Practice is available to learners.")
         return
 
     if not course["is_published"]:
-        st.warning("Adaptive Practice is only available for published courses.")
+        st.warning("Adaptive Practice requires a published course.")
         return
 
+    course_id = course["id"]
+
     if not st.session_state.subtopics_cache or (
-        st.session_state.subtopics_cache[0]["course_id"] != course["id"]
+        st.session_state.subtopics_cache[0]["course_id"] != course_id
     ):
-        load_subtopics(course["id"])
+        load_subtopics(course_id)
 
-    subtopics = st.session_state.subtopics_cache
-    subtopic_map = {s["id"]: s for s in subtopics}
+    subtopic_map = {
+        s["id"]: s for s in st.session_state.subtopics_cache
+    }
 
-    if st.session_state.practice_course_id != course["id"]:
-        load_practice_overview(course["id"])
+    if st.session_state.practice_course_id != course_id:
+        load_practice_overview(course_id)
 
-    col_hdr, col_ref = st.columns([4, 1])
-    col_hdr.caption("Complete the initial assessment first to unlock personalized weak-topic recommendations.")
-    if col_ref.button("Refresh Practice", key=f"ref_prac_{course['id']}"):
-        load_practice_overview(course["id"])
+    st.caption(
+        "Complete the initial assessment first to unlock "
+        "personalized practice recommendations."
+    )
+
+    if st.button("Refresh Practice", key=f"ref_prac_{course_id}"):
+        load_practice_overview(course_id)
         st.rerun()
 
-    # Active session runner
     session = st.session_state.practice_session
-    if session is not None and st.session_state.practice_course_id == course["id"]:
+
+    # =====================================================
+    # ACTIVE SESSION
+    # =====================================================
+
+    if session is not None:
         sid = session["session_id"]
-        st.markdown(f"#### Active Session `{sid[:12]}...` (`{session['status']}`)")
+        question_limit = int(session.get("question_count", 10))
+
+        st.markdown(f"### Adaptive Practice Session")
+        st.caption(f"Session: {sid[:12]}...")
+        st.info(f"Selected questions: {question_limit}")
 
         with st.expander("Adjust Practice Topics"):
             all_ids = list(subtopic_map.keys())
-            valid_current = [tid for tid in session["topic_ids"] if tid in subtopic_map]
-            new_topics = st.multiselect(
+            current = [
+                tid for tid in session["topic_ids"]
+                if tid in subtopic_map
+            ]
+
+            selected = st.multiselect(
                 "Selected Topics",
                 options=all_ids,
-                default=valid_current,
+                default=current,
                 format_func=lambda tid: subtopic_map[tid]["title"],
                 key=f"edit_prac_topics_{sid}",
             )
+
             if st.button("Update Topics", key=f"upd_prac_topics_{sid}"):
-                if not new_topics:
+                if not selected:
                     st.error("Select at least one topic.")
                 else:
-                    ok, upd = api_request(
+                    ok, data = api_request(
                         "PATCH",
                         f"/practice/{sid}/topics",
-                        json_body={"topic_ids": new_topics},
+                        json_body={"topic_ids": selected},
                     )
+
                     if ok:
-                        st.session_state.practice_session = upd
+                        st.session_state.practice_session = data
                         set_flash("success", "Practice topics updated.")
                         st.rerun()
                     else:
-                        st.error(upd)
+                        st.error(data)
 
-        last_result = st.session_state.practice_last_result
-        if last_result is not None:
-            if last_result["correct"]:
-                st.success(f"Correct! (Answered: {last_result['answered_count']})")
+        # -------------------------------------------------
+        # PREVIOUS ANSWER
+        # -------------------------------------------------
+
+        result = st.session_state.practice_last_result
+
+        if result is not None:
+            answered = int(result["answered_count"])
+
+            st.progress(
+                min(answered / max(question_limit, 1), 1.0),
+                text=f"Questions answered: {answered}/{question_limit}",
+            )
+
+            if result["correct"]:
+                st.success("Correct answer!")
             else:
-                st.error(f"Incorrect. (Answered: {last_result['answered_count']})")
-            st.write(f"**Explanation:** {last_result['explanation']}")
-            st.caption(f"Next difficulty: `{last_result['next_difficulty']}`")
+                st.error("Incorrect answer.")
 
-            c_next, c_fin = st.columns(2)
-            with c_next:
-                if st.button("Next Question", type="primary", use_container_width=True, key=f"next_q_{sid}"):
-                    ok_q, q_data = api_request("GET", f"/practice/{sid}/question", timeout=60.0)
-                    if ok_q:
-                        st.session_state.practice_last_result = None
-                        st.session_state.practice_question = q_data
-                        st.rerun()
-                    else:
-                        st.error(q_data)
-            with c_fin:
-                if st.button("Finish Session & View Report", use_container_width=True, key=f"fin_after_{sid}"):
-                    ok_f, rep = api_request("POST", f"/practice/{sid}/finish")
-                    if ok_f:
-                        st.session_state.practice_report = rep
+            st.write(
+                f"**Explanation:** {result['explanation']}"
+            )
+
+            st.caption(
+                f"Next difficulty: {result['next_difficulty']}"
+            )
+
+            if result.get("session_finished"):
+                st.success("Practice completed!")
+
+                if st.button(
+                    "View Report",
+                    type="primary",
+                    key=f"completed_report_{sid}",
+                ):
+                    ok, report_data = api_request(
+                        "GET",
+                        f"/practice/{sid}/report",
+                    )
+
+                    if ok:
+                        st.session_state.practice_report = report_data
                         st.session_state.practice_session = None
                         st.session_state.practice_question = None
                         st.session_state.practice_last_result = None
-                        load_practice_overview(course["id"])
+                        load_practice_overview(course_id)
                         st.rerun()
                     else:
-                        st.error(rep)
+                        st.error(report_data)
+
+                return
+
+            col_next, col_finish = st.columns(2)
+
+            with col_next:
+                if st.button(
+                    "Next Question",
+                    type="primary",
+                    use_container_width=True,
+                    key=f"next_q_{sid}",
+                ):
+                    ok, data = api_request(
+                        "GET",
+                        f"/practice/{sid}/question",
+                        timeout=60.0,
+                    )
+
+                    if ok:
+                        st.session_state.practice_question = data
+                        st.session_state.practice_last_result = None
+                        st.rerun()
+                    else:
+                        st.error(data)
+
+            with col_finish:
+                if st.button(
+                    "Finish Session & View Report",
+                    use_container_width=True,
+                    key=f"fin_after_{sid}",
+                ):
+                    ok, data = api_request(
+                        "POST",
+                        f"/practice/{sid}/finish",
+                    )
+
+                    if ok:
+                        st.session_state.practice_report = data
+                        st.session_state.practice_session = None
+                        st.session_state.practice_question = None
+                        st.session_state.practice_last_result = None
+                        load_practice_overview(course_id)
+                        st.rerun()
+                    else:
+                        st.error(data)
+
             return
 
+        # -------------------------------------------------
+        # CURRENT QUESTION
+        # -------------------------------------------------
+
         q = st.session_state.practice_question
+
         if q is None:
-            ok_q, q_data = api_request("GET", f"/practice/{sid}/question", timeout=60.0)
-            if ok_q:
-                st.session_state.practice_question = q_data
-                q = q_data
+            ok, data = api_request(
+                "GET",
+                f"/practice/{sid}/question",
+                timeout=60.0,
+            )
+
+            if ok:
+                st.session_state.practice_question = data
+                q = data
             else:
-                st.error(q_data)
+                st.error(data)
 
         if q is not None:
-            topic_title = subtopic_map.get(q["subtopic_id"], {}).get("title", f"Subtopic #{q['subtopic_id']}")
+            position = int(q["position"])
+
+            st.progress(
+                min((position - 1) / max(question_limit, 1), 1.0),
+                text=f"Question {position} of {question_limit}",
+            )
+
+            topic_title = subtopic_map.get(
+                q["subtopic_id"], {}
+            ).get("title", f"Subtopic #{q['subtopic_id']}")
+
             with st.container(border=True):
-                st.markdown(f"**Question #{q['position']}** — {topic_title} (`{q['difficulty']}`)")
+                st.markdown(
+                    f"### Question {position}/{question_limit}"
+                )
+
+                st.caption(
+                    f"Topic: {topic_title} | "
+                    f"Difficulty: {q['difficulty'].title()}"
+                )
+
                 st.write(q["question"])
+
                 options = q["options"]
+
                 picked = st.radio(
                     "Choose an option",
                     options=["A", "B", "C", "D"],
-                    format_func=lambda opt: f"{opt}. {options.get(opt, '')}",
+                    index=None,
+                    format_func=lambda opt: (
+                        f"{opt}. {options.get(opt, '')}"
+                    ),
                     key=f"prac_ans_{sid}_{q['id']}",
                 )
 
-            c_sub, c_fin = st.columns(2)
-            with c_sub:
-                if st.button("Submit Answer", type="primary", use_container_width=True, key=f"sub_prac_{sid}_{q['id']}"):
-                    ok_a, res = api_request(
+            col_submit, col_finish = st.columns(2)
+
+            with col_submit:
+                if st.button(
+                    "Submit Answer",
+                    type="primary",
+                    use_container_width=True,
+                    disabled=picked is None,
+                    key=f"sub_prac_{sid}_{q['id']}",
+                ):
+                    ok, data = api_request(
                         "POST",
                         f"/practice/{sid}/answer",
-                        json_body={"question_id": q["id"], "selected_option": picked},
+                        json_body={
+                            "question_id": q["id"],
+                            "selected_option": picked,
+                        },
+                        timeout=60.0,
                     )
-                    if ok_a:
-                        st.session_state.practice_last_result = res
+
+                    if ok:
                         st.session_state.practice_question = None
-                        load_practice_overview(course["id"])
+                        st.session_state.practice_last_result = data
+
+                        if data.get("session_finished"):
+                            ok_report, report_data = api_request(
+                                "GET",
+                                f"/practice/{sid}/report",
+                            )
+
+                            if ok_report:
+                                st.session_state.practice_report = report_data
+                                st.session_state.practice_session = None
+                                st.session_state.practice_last_result = None
+                                load_practice_overview(course_id)
+                                set_flash(
+                                    "success",
+                                    "Practice completed! Here is your report.",
+                                )
+                            else:
+                                set_flash(
+                                    "warning",
+                                    "Practice completed, but the report "
+                                    "could not be loaded. Use session history.",
+                                )
+                        else:
+                            load_practice_overview(course_id)
+
                         st.rerun()
                     else:
-                        st.error(res)
-            with c_fin:
-                if st.button("Finish Session", use_container_width=True, key=f"fin_prac_{sid}"):
-                    ok_f, rep = api_request("POST", f"/practice/{sid}/finish")
-                    if ok_f:
-                        st.session_state.practice_report = rep
+                        st.error(data)
+
+            with col_finish:
+                if st.button(
+                    "Finish Session",
+                    use_container_width=True,
+                    key=f"fin_prac_{sid}",
+                ):
+                    ok, data = api_request(
+                        "POST",
+                        f"/practice/{sid}/finish",
+                    )
+
+                    if ok:
+                        st.session_state.practice_report = data
                         st.session_state.practice_session = None
                         st.session_state.practice_question = None
                         st.session_state.practice_last_result = None
-                        load_practice_overview(course["id"])
+                        load_practice_overview(course_id)
                         st.rerun()
                     else:
-                        st.error(rep)
+                        st.error(data)
+
         return
 
-    # Report view (after finishing or selecting a finished session)
+    # =====================================================
+    # COMPLETED REPORT
+    # =====================================================
+
     if st.session_state.practice_report is not None:
-        render_practice_report_view(st.session_state.practice_report, subtopic_map)
+        render_practice_report_view(
+            st.session_state.practice_report,
+            subtopic_map,
+        )
+
         if st.button("Back to Practice Overview"):
             st.session_state.practice_report = None
             st.rerun()
+
         st.divider()
 
-    # Setup & Recommendations
+    # =====================================================
+    # PRACTICE SETUP
+    # =====================================================
+
     rec = st.session_state.practice_recommendations
+
     if rec is None:
-        st.info("Recommendations are unavailable until you complete the initial assessment for this course.")
+        st.info(
+            "Recommendations are unavailable until you "
+            "complete the initial assessment."
+        )
     else:
         suggested = rec.get("suggested_topic_ids", [])
+
         if suggested:
-            names = [subtopic_map.get(tid, {}).get("title", f"#{tid}") for tid in suggested]
-            st.warning(f"Recommended topics (< 80% accuracy): {', '.join(names)}")
+            names = [
+                subtopic_map.get(tid, {}).get("title", f"#{tid}")
+                for tid in suggested
+            ]
+
+            st.warning(
+                "Recommended topics (<80% accuracy): "
+                + ", ".join(names)
+            )
         else:
-            st.success("All topics are at or above 80% accuracy! You can still practice any topic below.")
+            st.success(
+                "All topics are at or above 80% accuracy. "
+                "You can still practice any topic."
+            )
 
         all_ids = list(subtopic_map.keys())
-        default_ids = [tid for tid in suggested if tid in subtopic_map] or all_ids
+
+        default_ids = [
+            tid for tid in suggested if tid in subtopic_map
+        ] or all_ids
+
         chosen_topics = st.multiselect(
             "Select Topics to Practice",
             options=all_ids,
             default=default_ids,
             format_func=lambda tid: subtopic_map[tid]["title"],
-            key=f"start_prac_topics_{course['id']}",
+            key=f"start_prac_topics_{course_id}",
         )
-        if st.button("Start Adaptive Practice Session", type="primary", key=f"start_prac_btn_{course['id']}"):
+
+        selected_question_count = st.selectbox(
+            "Number of Questions",
+            options=[5, 10, 15, 20],
+            index=1,
+            key=f"practice_question_count_{course_id}",
+            help="Choose how many questions you want to practise.",
+        )
+
+        st.caption(
+            "Difficulty adjusts automatically based on your answers."
+        )
+
+        if st.button(
+            "Start Adaptive Practice Session",
+            type="primary",
+            key=f"start_prac_btn_{course_id}",
+        ):
             if not chosen_topics:
                 st.error("Select at least one topic.")
             else:
-                ok_s, sess_data = api_request(
+                ok, data = api_request(
                     "POST",
-                    f"/courses/{course['id']}/practice/start",
-                    json_body={"topic_ids": chosen_topics},
+                    f"/courses/{course_id}/practice/start",
+                    json_body={
+                        "topic_ids": chosen_topics,
+                        "question_count": selected_question_count,
+                    },
                 )
-                if ok_s:
-                    st.session_state.practice_session = sess_data
+
+                if ok:
+                    st.session_state.practice_session = data
                     st.session_state.practice_question = None
                     st.session_state.practice_last_result = None
                     st.session_state.practice_report = None
                     st.rerun()
                 else:
-                    st.error(sess_data)
+                    st.error(data)
 
-    # Progress Overview
+    # =====================================================
+    # PROGRESS OVERVIEW
+    # =====================================================
+
     prog = st.session_state.practice_progress
-    if prog and prog.get("topics"):
-        with st.expander("Course Progress (Baseline vs Practice)", expanded=True):
-            render_topic_metrics(prog["topics"], subtopic_map)
 
-    # Session History
-    hist = st.session_state.practice_history
-    if hist:
+    if prog and prog.get("topics"):
+        with st.expander(
+            "Course Progress (Baseline vs Practice)",
+            expanded=True,
+        ):
+            render_topic_metrics(
+                prog["topics"],
+                subtopic_map,
+            )
+
+    # =====================================================
+    # SESSION HISTORY
+    # =====================================================
+
+    history = st.session_state.practice_history
+
+    if history:
         with st.expander("Practice Session History"):
-            for item in hist:
-                t_names = ", ".join(subtopic_map.get(tid, {}).get("title", f"#{tid}") for tid in item["topic_ids"])
-                c1, c2 = st.columns([4, 1])
-                c1.write(f"**{item['session_id'][:12]}...** (`{item['status']}`) — {t_names}")
-                c1.caption(f"Created: {item['created_at']}")
+            for item in history:
+                sid = item["session_id"]
+
+                topic_names = ", ".join(
+                    subtopic_map.get(tid, {}).get(
+                        "title",
+                        f"#{tid}",
+                    )
+                    for tid in item["topic_ids"]
+                )
+
+                col_info, col_action = st.columns([4, 1])
+
+                col_info.write(
+                    f"**{sid[:12]}...** "
+                    f"({item['status']}) - {topic_names}"
+                )
+
+                col_info.caption(
+                    f"Created: {item['created_at']} | "
+                    f"Questions: {item.get('question_count', 10)}"
+                )
+
                 if item["status"] == "active":
-                    if c2.button("Resume", key=f"res_prac_{item['session_id']}"):
+                    if col_action.button(
+                        "Resume",
+                        key=f"res_prac_{sid}",
+                    ):
                         st.session_state.practice_session = {
-                            "session_id": item["session_id"],
+                            "session_id": sid,
                             "status": item["status"],
                             "topic_ids": item["topic_ids"],
+                            "question_count": item.get(
+                                "question_count", 10
+                            ),
                         }
+
                         st.session_state.practice_question = None
                         st.session_state.practice_last_result = None
                         st.session_state.practice_report = None
                         st.rerun()
+
                 else:
-                    if c2.button("Report", key=f"rep_prac_{item['session_id']}"):
-                        ok_r, rep = api_request("GET", f"/practice/{item['session_id']}/report")
-                        if ok_r:
-                            st.session_state.practice_report = rep
+                    if col_action.button(
+                        "Report",
+                        key=f"rep_prac_{sid}",
+                    ):
+                        ok, data = api_request(
+                            "GET",
+                            f"/practice/{sid}/report",
+                        )
+
+                        if ok:
+                            st.session_state.practice_report = data
                             st.rerun()
                         else:
-                            st.error(rep)
+                            st.error(data)
 
 
 # ---------------------------------------------------------------------------

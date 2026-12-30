@@ -3,10 +3,12 @@ import json
 import sqlite3
 from pathlib import Path
 
+from medha.config import settings
+
 
 class DiskCache:
-    def __init__(self, db_path="rag_cache.db"):
-        self.db_path = Path(db_path)
+    def __init__(self, db_path: str | Path | None = None):
+        self.db_path = Path(db_path or settings.RAG_CACHE_DB_PATH)
 
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
 

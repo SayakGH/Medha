@@ -2,12 +2,13 @@ import json
 import math
 import sqlite3
 import time
+from pathlib import Path
 
 from medha.database.disk_cache import DiskCache
 
 
 class SemanticCache:
-    def __init__(self, db_path="rag_cache.db", threshold=0.95):
+    def __init__(self, db_path: str | Path | None = None, threshold=0.95):
         self.cache = DiskCache(db_path)
         self.db_path = self.cache.db_path
         self.threshold = threshold
