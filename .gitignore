@@ -60,6 +60,7 @@ practice_before_question_count.py
 python_functions.txt
 python_lists.txt
 test.md
+rag_cache.db
 
 # Editor and OS files
 .vscode/
