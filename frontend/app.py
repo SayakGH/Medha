@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+import os
+from contextlib import nullcontext
 from typing import Any
 
 import httpx
 import streamlit as st
 
-DEFAULT_API_URL = "http://127.0.0.1:8000"
+DEFAULT_API_URL = os.getenv("MEDHA_API_URL", "http://127.0.0.1:8000")
 
 
 # ---------------------------------------------------------------------------
@@ -27,8 +29,15 @@ def init_session_state() -> None:
         # Cached collections (refreshed on demand / mutations)
         "courses_cache": [],
         "subtopics_cache": [],
+        "subtopics_loaded_course_id": None,
+        "subtopics_load_error": None,
         "documents_cache": [],
+        "documents_loaded_subtopic_id": None,
+        "documents_load_error": None,
+        "prepared_download": None,
         "questions_cache": [],
+        "questions_loaded_subtopic_id": None,
+        "questions_load_error": None,
         "users_cache": [],
         "publish_status_cache": None,
         # Assessment state (per-course)
@@ -39,6 +48,7 @@ def init_session_state() -> None:
         # Chat state (per-course)
         "chat_course_id": None,
         "chat_conversations": [],
+        "chat_load_error": None,
         "chat_conversation_id": None,
         "chat_messages": [],  # list[dict] with role, content, optional sources
         "pending_conv_sync": False,
@@ -50,8 +60,11 @@ def init_session_state() -> None:
         "practice_progress": None,
         "practice_session": None,
         "practice_question": None,
+        "practice_question_load_error": None,
         "practice_last_result": None,
         "practice_report": None,
+        "practice_load_errors": [],
+        "active_section": "Courses & Publishing",
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -84,8 +97,15 @@ def reset_course_scoped_state() -> None:
     """Clear subtopic, assessment, and chat state when switching courses."""
     st.session_state.selected_subtopic_id = None
     st.session_state.subtopics_cache = []
+    st.session_state.subtopics_loaded_course_id = None
+    st.session_state.subtopics_load_error = None
     st.session_state.documents_cache = []
+    st.session_state.documents_loaded_subtopic_id = None
+    st.session_state.documents_load_error = None
+    st.session_state.prepared_download = None
     st.session_state.questions_cache = []
+    st.session_state.questions_loaded_subtopic_id = None
+    st.session_state.questions_load_error = None
     st.session_state.publish_status_cache = None
 
     if st.session_state.assessment_course_id != st.session_state.selected_course_id:
@@ -97,6 +117,7 @@ def reset_course_scoped_state() -> None:
     if st.session_state.chat_course_id != st.session_state.selected_course_id:
         st.session_state.chat_course_id = None
         st.session_state.chat_conversations = []
+        st.session_state.chat_load_error = None
         st.session_state.chat_conversation_id = None
         st.session_state.chat_messages = []
 
@@ -107,8 +128,10 @@ def reset_course_scoped_state() -> None:
         st.session_state.practice_progress = None
         st.session_state.practice_session = None
         st.session_state.practice_question = None
+        st.session_state.practice_question_load_error = None
         st.session_state.practice_last_result = None
         st.session_state.practice_report = None
+        st.session_state.practice_load_errors = []
 
 
 def clear_auth_state() -> None:
@@ -158,7 +181,7 @@ def try_refresh_tokens() -> bool:
         return False
     base_url = st.session_state.api_base_url.rstrip("/")
     try:
-        with httpx.Client(timeout=15.0) as client:
+        with httpx.Client(timeout=httpx.Timeout(15.0, connect=5.0)) as client:
             resp = client.post(
                 f"{base_url}/auth/refresh",
                 json={"refresh_token": refresh_token},
@@ -182,6 +205,7 @@ def api_request(
     auth_required: bool = True,
     expect_bytes: bool = False,
     timeout: float = 30.0,
+    loading_message: str | None = None,
 ) -> tuple[bool, Any]:
     """Execute an API call against MEDHA with automatic 401 token refresh."""
     base_url = st.session_state.api_base_url.rstrip("/")
@@ -191,7 +215,7 @@ def api_request(
         headers: dict[str, str] = {}
         if auth_required and st.session_state.access_token:
             headers["Authorization"] = f"Bearer {st.session_state.access_token}"
-        with httpx.Client(timeout=timeout) as client:
+        with httpx.Client(timeout=httpx.Timeout(timeout, connect=5.0)) as client:
             return client.request(
                 method=method,
                 url=url,
@@ -201,15 +225,18 @@ def api_request(
             )
 
     try:
-        response = _do_call()
-        if response.status_code == 401 and auth_required and st.session_state.refresh_token:
-            if try_refresh_tokens():
-                response = _do_call()
-            else:
-                clear_auth_state()
-                return False, "Session expired. Please log in again."
+        with st.spinner(loading_message) if loading_message else nullcontext():
+            response = _do_call()
+            if response.status_code == 401 and auth_required and st.session_state.refresh_token:
+                if try_refresh_tokens():
+                    response = _do_call()
+                else:
+                    clear_auth_state()
+                    return False, "Session expired. Please log in again."
+    except httpx.TimeoutException:
+        return False, f"The API timed out while calling {path}. Try again; if it continues, check the backend logs."
     except httpx.RequestError as exc:
-        return False, f"Connection error: {exc}"
+        return False, f"Could not reach the MEDHA API at {base_url}: {exc}"
 
     if response.status_code >= 400:
         return False, _extract_error_detail(response)
@@ -232,35 +259,45 @@ def api_request(
 
 def load_courses() -> None:
     ok, data = api_request("GET", "/courses/")
-    if ok:
-        st.session_state.courses_cache = data
-        valid_ids = {c["id"] for c in data}
-        if st.session_state.selected_course_id not in valid_ids:
-            st.session_state.selected_course_id = data[0]["id"] if data else None
-            reset_course_scoped_state()
+    if not ok:
+        st.error(f"Could not load courses: {data}")
+        return
+    st.session_state.courses_cache = data
+    valid_ids = {c["id"] for c in data}
+    if st.session_state.selected_course_id not in valid_ids:
+        st.session_state.selected_course_id = data[0]["id"] if data else None
+        reset_course_scoped_state()
 
 
 def load_subtopics(course_id: int) -> None:
     ok, data = api_request("GET", f"/courses/{course_id}/subtopics")
-    if ok:
-        st.session_state.subtopics_cache = data
-        valid_ids = {s["id"] for s in data}
-        if st.session_state.selected_subtopic_id not in valid_ids:
-            st.session_state.selected_subtopic_id = data[0]["id"] if data else None
-            st.session_state.documents_cache = []
-            st.session_state.questions_cache = []
+    st.session_state.subtopics_loaded_course_id = course_id
+    st.session_state.subtopics_load_error = None if ok else str(data)
+    st.session_state.subtopics_cache = data if ok else []
+    if not ok:
+        return
+    valid_ids = {s["id"] for s in data}
+    if st.session_state.selected_subtopic_id not in valid_ids:
+        st.session_state.selected_subtopic_id = data[0]["id"] if data else None
+        st.session_state.documents_cache = []
+        st.session_state.documents_loaded_subtopic_id = None
+        st.session_state.questions_cache = []
+        st.session_state.questions_loaded_subtopic_id = None
+        st.session_state.prepared_download = None
 
 
 def load_documents(subtopic_id: int) -> None:
     ok, data = api_request("GET", f"/subtopics/{subtopic_id}/documents")
-    if ok:
-        st.session_state.documents_cache = data
+    st.session_state.documents_loaded_subtopic_id = subtopic_id
+    st.session_state.documents_load_error = None if ok else str(data)
+    st.session_state.documents_cache = data if ok else []
 
 
 def load_questions_admin(subtopic_id: int) -> None:
     ok, data = api_request("GET", f"/subtopics/{subtopic_id}/questions")
-    if ok:
-        st.session_state.questions_cache = data
+    st.session_state.questions_loaded_subtopic_id = subtopic_id
+    st.session_state.questions_load_error = None if ok else str(data)
+    st.session_state.questions_cache = data if ok else []
 
 
 def load_publish_status(course_id: int) -> None:
@@ -277,9 +314,9 @@ def load_users() -> None:
 
 def load_conversations(course_id: int) -> None:
     ok, data = api_request("GET", f"/courses/{course_id}/conversations")
-    if ok:
-        st.session_state.chat_course_id = course_id
-        st.session_state.chat_conversations = data
+    st.session_state.chat_course_id = course_id
+    st.session_state.chat_load_error = None if ok else str(data)
+    st.session_state.chat_conversations = data if ok else []
 
 
 # ---------------------------------------------------------------------------
@@ -298,6 +335,9 @@ def render_sidebar() -> None:
         )
         if api_url != st.session_state.api_base_url:
             st.session_state.api_base_url = api_url.strip() or DEFAULT_API_URL
+            clear_auth_state()
+            set_flash("info", "API address changed. Sign in to the selected MEDHA server.")
+            st.rerun()
 
         if st.button("Check API Health", use_container_width=True):
             ok, data = api_request("GET", "/", auth_required=False, timeout=5.0)
@@ -374,9 +414,14 @@ def render_auth_page() -> None:
     st.header("Welcome to MEDHA")
     st.write("Sign in or create a learner account to access courses, assessments, and course RAG chat.")
 
-    tab_login, tab_signup = st.tabs(["Login", "Sign Up (Learner)"])
+    auth_section = st.radio(
+        "Account action",
+        ["Login", "Sign Up (Learner)"],
+        horizontal=True,
+        key="auth_section",
+    )
 
-    with tab_login:
+    if auth_section == "Login":
         with st.form("login_form"):
             email = st.text_input("Email")
             password = st.text_input("Password", type="password")
@@ -403,7 +448,7 @@ def render_auth_page() -> None:
                         clear_auth_state()
                         st.error(me_data)
 
-    with tab_signup:
+    else:
         with st.form("signup_form", clear_on_submit=True):
             username = st.text_input("Username")
             email = st.text_input("Email")
@@ -447,10 +492,15 @@ def get_selected_subtopic() -> dict[str, Any] | None:
 
 
 def render_subtopic_selector(course_id: int, key_prefix: str) -> dict[str, Any] | None:
-    if not st.session_state.subtopics_cache or (
-        st.session_state.subtopics_cache[0]["course_id"] != course_id
-    ):
+    if st.session_state.subtopics_loaded_course_id != course_id:
         load_subtopics(course_id)
+
+    if st.session_state.subtopics_load_error:
+        st.error(f"Could not load subtopics: {st.session_state.subtopics_load_error}")
+        if st.button("Retry loading subtopics", key=f"retry_subtopics_{key_prefix}_{course_id}"):
+            load_subtopics(course_id)
+            st.rerun()
+        return None
 
     subtopics = st.session_state.subtopics_cache
     if not subtopics:
@@ -475,7 +525,10 @@ def render_subtopic_selector(course_id: int, key_prefix: str) -> dict[str, Any] 
         st.session_state.selected_subtopic_id = selected_sid
         st.session_state.pending_subtopic_sync = True
         st.session_state.documents_cache = []
+        st.session_state.documents_loaded_subtopic_id = None
         st.session_state.questions_cache = []
+        st.session_state.questions_loaded_subtopic_id = None
+        st.session_state.prepared_download = None
         st.rerun()
 
     return sub_map[selected_sid]
@@ -602,6 +655,8 @@ def render_subtopics_docs_tab(is_admin: bool) -> None:
         return
 
     is_locked = course["is_published"]
+    if st.session_state.subtopics_loaded_course_id != course["id"]:
+        load_subtopics(course["id"])
 
     if is_admin and not is_locked:
         with st.expander("Add Subtopic"):
@@ -684,6 +739,8 @@ def render_subtopics_docs_tab(is_admin: bool) -> None:
                     "POST",
                     f"/subtopics/{subtopic['id']}/documents",
                     files={"file": (uploaded_file.name, uploaded_file.getvalue(), mime)},
+                    timeout=90.0,
+                    loading_message="Uploading and ingesting document...",
                 )
                 if ok:
                     load_documents(subtopic["id"])
@@ -695,10 +752,12 @@ def render_subtopics_docs_tab(is_admin: bool) -> None:
                 else:
                     st.error(data)
 
-    if not st.session_state.documents_cache or (
-        st.session_state.documents_cache[0]["subtopic_id"] != subtopic["id"]
-    ):
+    if st.session_state.documents_loaded_subtopic_id != subtopic["id"]:
         load_documents(subtopic["id"])
+
+    if st.session_state.documents_load_error:
+        st.error(f"Could not load documents: {st.session_state.documents_load_error}")
+        return
 
     docs = st.session_state.documents_cache
     if not docs:
@@ -714,22 +773,33 @@ def render_subtopics_docs_tab(is_admin: bool) -> None:
                 c1.error(f"Ingestion error: {doc['ingestion_error']}")
 
             with c2:
-                ok_dl, dl_result = api_request(
-                    "GET",
-                    f"/documents/{doc['id']}/download",
-                    expect_bytes=True,
-                )
-                if ok_dl:
-                    content_bytes, mime_type = dl_result
+                prepared = st.session_state.prepared_download
+                if prepared is not None and prepared["id"] == doc["id"]:
                     st.download_button(
                         label="Download",
-                        data=content_bytes,
+                        data=prepared["content"],
                         file_name=doc["filename"],
-                        mime=mime_type,
+                        mime=prepared["mime_type"],
                         key=f"dl_doc_{doc['id']}",
                     )
-                else:
-                    st.caption("Download unavailable")
+                elif st.button("Prepare download", key=f"prepare_doc_{doc['id']}"):
+                    ok_dl, dl_result = api_request(
+                        "GET",
+                        f"/documents/{doc['id']}/download",
+                        expect_bytes=True,
+                        timeout=60.0,
+                        loading_message="Preparing document download...",
+                    )
+                    if ok_dl:
+                        content_bytes, mime_type = dl_result
+                        st.session_state.prepared_download = {
+                            "id": doc["id"],
+                            "content": content_bytes,
+                            "mime_type": mime_type,
+                        }
+                        st.rerun()
+                    else:
+                        st.error(dl_result)
 
             with c3:
                 if is_admin and not is_locked:
@@ -737,6 +807,7 @@ def render_subtopics_docs_tab(is_admin: bool) -> None:
                         ok_del, err_del = api_request("DELETE", f"/documents/{doc['id']}")
                         if ok_del:
                             load_documents(subtopic["id"])
+                            st.session_state.prepared_download = None
                             set_flash("success", f"Deleted '{doc['filename']}'.")
                             st.rerun()
                         else:
@@ -784,8 +855,13 @@ def render_questions_tab(is_admin: bool) -> None:
         st.warning("Course is published. Questions are read-only.")
 
     if not is_locked:
-        tab_single, tab_bulk = st.tabs(["Add Single MCQ", "Bulk JSON Import"])
-        with tab_single:
+        question_editor = st.radio(
+            "Question entry",
+            ["Add Single MCQ", "Bulk JSON Import"],
+            horizontal=True,
+            key=f"question_editor_section_{subtopic['id']}",
+        )
+        if question_editor == "Add Single MCQ":
             with st.form(f"create_q_{subtopic['id']}", clear_on_submit=True):
                 q_text = st.text_area("Question")
                 col_a, col_b = st.columns(2)
@@ -819,7 +895,7 @@ def render_questions_tab(is_admin: bool) -> None:
                     else:
                         st.error(data)
 
-        with tab_bulk:
+        else:
             sample_bulk = json.dumps(
                 {
                     "questions": [
@@ -862,10 +938,12 @@ def render_questions_tab(is_admin: bool) -> None:
         load_questions_admin(subtopic["id"])
         st.rerun()
 
-    if not st.session_state.questions_cache or (
-        st.session_state.questions_cache[0]["subtopic_id"] != subtopic["id"]
-    ):
+    if st.session_state.questions_loaded_subtopic_id != subtopic["id"]:
         load_questions_admin(subtopic["id"])
+
+    if st.session_state.questions_load_error:
+        st.error(f"Could not load questions: {st.session_state.questions_load_error}")
+        return
 
     questions = st.session_state.questions_cache
     if not questions:
@@ -1102,10 +1180,15 @@ def render_chat_tab() -> None:
 
     if st.session_state.chat_course_id != course["id"]:
         load_conversations(course["id"])
-    if not st.session_state.subtopics_cache or (
-        st.session_state.subtopics_cache[0]["course_id"] != course["id"]
-    ):
+    if st.session_state.chat_load_error:
+        st.error(f"Could not load conversations: {st.session_state.chat_load_error}")
+        if st.button("Retry conversations", key=f"retry_chat_{course['id']}"):
+            load_conversations(course["id"])
+            st.rerun()
+    if st.session_state.subtopics_loaded_course_id != course["id"]:
         load_subtopics(course["id"])
+    if st.session_state.subtopics_load_error:
+        st.warning(f"Subtopic filter unavailable: {st.session_state.subtopics_load_error}")
 
     col_conv, col_filter, col_new = st.columns([3, 2, 1])
 
@@ -1186,6 +1269,7 @@ def render_chat_tab() -> None:
                 "subtopic_id": filter_subtopic_id,
             },
             timeout=60.0,
+            loading_message="Searching course notes and generating an answer...",
         )
         if ok:
             st.session_state.chat_conversation_id = data["conversation_id"]
@@ -1211,15 +1295,23 @@ def render_chat_tab() -> None:
 def load_practice_overview(course_id: int) -> None:
     """Load recommendations, history, and progress for a published course."""
     st.session_state.practice_course_id = course_id
+    errors = []
 
     ok_rec, rec_data = api_request("GET", f"/courses/{course_id}/practice/recommendations")
     st.session_state.practice_recommendations = rec_data if ok_rec else None
+    if not ok_rec and "Complete the initial assessment first" not in str(rec_data):
+        errors.append(f"Recommendations: {rec_data}")
 
     ok_hist, hist_data = api_request("GET", f"/courses/{course_id}/practice/history")
     st.session_state.practice_history = hist_data if ok_hist else []
+    if not ok_hist:
+        errors.append(f"History: {hist_data}")
 
     ok_prog, prog_data = api_request("GET", f"/courses/{course_id}/progress")
     st.session_state.practice_progress = prog_data if ok_prog else None
+    if not ok_prog:
+        errors.append(f"Progress: {prog_data}")
+    st.session_state.practice_load_errors = errors
 
 
 def _fmt_acc(value: float | None) -> str:
@@ -1375,10 +1467,14 @@ def render_practice_tab(is_admin: bool) -> None:
 
     course_id = course["id"]
 
-    if not st.session_state.subtopics_cache or (
-        st.session_state.subtopics_cache[0]["course_id"] != course_id
-    ):
+    if st.session_state.subtopics_loaded_course_id != course_id:
         load_subtopics(course_id)
+    if st.session_state.subtopics_load_error:
+        st.error(f"Could not load practice topics: {st.session_state.subtopics_load_error}")
+        if st.button("Retry practice topics", key=f"retry_prac_topics_{course_id}"):
+            load_subtopics(course_id)
+            st.rerun()
+        return
 
     subtopic_map = {
         s["id"]: s for s in st.session_state.subtopics_cache
@@ -1386,6 +1482,8 @@ def render_practice_tab(is_admin: bool) -> None:
 
     if st.session_state.practice_course_id != course_id:
         load_practice_overview(course_id)
+    for error in st.session_state.practice_load_errors:
+        st.warning(error)
 
     st.caption(
         "Complete the initial assessment first to unlock "
@@ -1506,7 +1604,8 @@ def render_practice_tab(is_admin: bool) -> None:
                     ok, data = api_request(
                         "GET",
                         f"/practice/{sid}/question",
-                        timeout=60.0,
+                        timeout=90.0,
+                        loading_message="Generating the next practice question...",
                     )
 
                     if ok:
@@ -1545,18 +1644,25 @@ def render_practice_tab(is_admin: bool) -> None:
 
         q = st.session_state.practice_question
 
-        if q is None:
+        if q is None and st.session_state.practice_question_load_error is None:
             ok, data = api_request(
                 "GET",
                 f"/practice/{sid}/question",
-                timeout=60.0,
+                timeout=90.0,
+                loading_message="Generating a practice question...",
             )
 
             if ok:
                 st.session_state.practice_question = data
                 q = data
             else:
-                st.error(data)
+                st.session_state.practice_question_load_error = str(data)
+
+        if st.session_state.practice_question_load_error:
+            st.error(st.session_state.practice_question_load_error)
+            if st.button("Retry question", key=f"retry_prac_question_{sid}"):
+                st.session_state.practice_question_load_error = None
+                st.rerun()
 
         if q is not None:
             position = int(q["position"])
@@ -1611,7 +1717,8 @@ def render_practice_tab(is_admin: bool) -> None:
                             "question_id": q["id"],
                             "selected_option": picked,
                         },
-                        timeout=60.0,
+                        timeout=90.0,
+                        loading_message="Checking your answer...",
                     )
 
                     if ok:
@@ -1639,9 +1746,6 @@ def render_practice_tab(is_admin: bool) -> None:
                                     "Practice completed, but the report "
                                     "could not be loaded. Use session history.",
                                 )
-                        else:
-                            load_practice_overview(course_id)
-
                         st.rerun()
                     else:
                         st.error(data)
@@ -1661,6 +1765,7 @@ def render_practice_tab(is_admin: bool) -> None:
                         st.session_state.practice_report = data
                         st.session_state.practice_session = None
                         st.session_state.practice_question = None
+                        st.session_state.practice_question_load_error = None
                         st.session_state.practice_last_result = None
                         load_practice_overview(course_id)
                         st.rerun()
@@ -1761,6 +1866,7 @@ def render_practice_tab(is_admin: bool) -> None:
                 if ok:
                     st.session_state.practice_session = data
                     st.session_state.practice_question = None
+                    st.session_state.practice_question_load_error = None
                     st.session_state.practice_last_result = None
                     st.session_state.practice_report = None
                     st.rerun()
@@ -1829,6 +1935,7 @@ def render_practice_tab(is_admin: bool) -> None:
                         }
 
                         st.session_state.practice_question = None
+                        st.session_state.practice_question_load_error = None
                         st.session_state.practice_last_result = None
                         st.session_state.practice_report = None
                         st.rerun()
@@ -1878,7 +1985,8 @@ def main() -> None:
         st.session_state[f"subtopic_selector_quiz_{cid}"] = sid
         st.session_state.pending_subtopic_sync = False
 
-    tab_courses, tab_docs, tab_quiz, tab_assess, tab_practice, tab_chat = st.tabs(
+    section = st.radio(
+        "Section",
         [
             "Courses & Publishing",
             "Subtopics & Documents",
@@ -1886,25 +1994,23 @@ def main() -> None:
             "Assessment & Reports",
             "Adaptive Practice",
             "Course RAG Chat",
-        ]
+        ],
+        horizontal=True,
+        key="active_section",
+        label_visibility="collapsed",
     )
 
-    with tab_courses:
+    if section == "Courses & Publishing":
         render_courses_tab(is_admin)
-
-    with tab_docs:
+    elif section == "Subtopics & Documents":
         render_subtopics_docs_tab(is_admin)
-
-    with tab_quiz:
+    elif section == "Initial Quiz":
         render_questions_tab(is_admin)
-
-    with tab_assess:
+    elif section == "Assessment & Reports":
         render_assessment_tab(is_admin)
-
-    with tab_practice:
+    elif section == "Adaptive Practice":
         render_practice_tab(is_admin)
-
-    with tab_chat:
+    elif section == "Course RAG Chat":
         render_chat_tab()
 
 
