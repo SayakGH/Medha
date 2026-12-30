@@ -1858,6 +1858,7 @@ dependencies = [
     { name = "langgraph-checkpoint-sqlite" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pwdlib", extra = ["argon2"] },
+    { name = "pybreaker" },
     { name = "pydantic" },
     { name = "pyjwt" },
     { name = "pypdf" },
@@ -1866,6 +1867,7 @@ dependencies = [
     { name = "python-multipart" },
     { name = "sqlalchemy" },
     { name = "streamlit" },
+    { name = "tenacity" },
     { name = "uvicorn" },
 ]
 
@@ -1885,6 +1887,7 @@ requires-dist = [
     { name = "langgraph-checkpoint-sqlite", specifier = ">=2.0.0" },
     { name = "psycopg", extras = ["binary"] },
     { name = "pwdlib", extras = ["argon2"] },
+    { name = "pybreaker", specifier = ">=1.4.1" },
     { name = "pydantic" },
     { name = "pyjwt" },
     { name = "pypdf", specifier = ">=5.0.0" },
@@ -1893,6 +1896,7 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.37" },
     { name = "sqlalchemy" },
     { name = "streamlit", specifier = ">=1.69.0" },
+    { name = "tenacity", specifier = ">=9.1.4" },
     { name = "uvicorn" },
 ]
 
@@ -3391,6 +3395,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/9b/fb/d289b25f6b6721d354772ee1930c933d799d03540ae6295e93dea834d4b4/pybase64-1.5.4-pp312-pypy312_pp81-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:d1471a04f4b530344d753e653834f36ed3833d513fd2c4e55fe3f313e38974ba", size = 51068, upload-time = "2026-12-20T11:13:56.592Z" },
     { url = "https://files.pythonhosted.org/packages/10/0e/7efe67b31e5eff1497c18a930e60599371218c5d3f65e2c0b4ea67c9fb99/pybase64-1.5.4-pp312-pypy312_pp81-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:dd3bd0c9e4c76155fcba5627dc52672c0e0e420fe1cd487122ea4c2b83ea7a56", size = 45203, upload-time = "2026-12-20T11:13:57.914Z" },
     { url = "https://files.pythonhosted.org/packages/dc/75/66b3585443c7596efc307026d4b284e16e5512afc1873c5fdc26101de500/pybase64-1.5.4-pp312-pypy312_pp81-win_amd64.whl", hash = "sha256:6e315d175d417357d5a9c23fbaf240c3bf7bb690ea97693aa03a84592fdd038a", size = 45577, upload-time = "2026-12-20T11:13:58.998Z" },
+]
+
+[[package]]
+name = "pybreaker"
+version = "1.4.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f2/89/fbf98e383f1ec6d117af2cd983efdb3eb7018b63834c427025764194cac2/pybreaker-1.4.1.tar.gz", hash = "sha256:8df2d245c73ba40c8242c56ffb4f12138fbadc23e296224740c2028ea9dc1178", size = 15555, upload-time = "2025-09-21T15:12:04.499Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/44/75/e64d3d40a741e2be21d69154f4e5c43a66f0c603c5ef11f49e01429a5932/pybreaker-1.4.1-py3-none-any.whl", hash = "sha256:b4dab4a05195b7f2a64a6c1a6c4ba7a96534ef56ea7210e6bcb59f28897160e0", size = 12915, upload-time = "2025-09-21T15:12:02.284Z" },
 ]
 
 [[package]]
