@@ -1,23 +1,69 @@
-# Python-generated files
+# Python
 __pycache__/
-*.py[oc]
+*.py[cod]
+*.pyo
+*.egg-info/
 build/
 dist/
 wheels/
-*.egg-info
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Virtual environments
-.venv
+.venv/
+venv/
+env/
 
-# Environment variables
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+.streamlit/secrets.toml
 
-# SQLite database
+# Local databases
 *.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3-shm
+*.sqlite3-wal
 
-# Local uploaded documents and vector/checkpoint stores
+# Local uploads and vector stores
 uploads/
 chroma_db/
+chroma/
+chroma_store/
 
+# Local Streamlit configuration
+.streamlit/config.toml
+
+# Logs
+*.log
+logs/
+
+# Local backup files
+app_before_question_count.py
+old_app.py
+old_practice.py
+practice_before_question_count.py
+*_before_*.py
+
+# Local testing documents
+python_functions.txt
+python_lists.txt
 test.md
 rag_cache.db
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

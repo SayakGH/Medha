@@ -1976,6 +1976,7 @@ dependencies = [
     { name = "slowapi" },
     { name = "sqlalchemy" },
     { name = "streamlit" },
+    { name = "tenacity" },
     { name = "uvicorn" },
 ]
 
@@ -2007,6 +2008,7 @@ requires-dist = [
     { name = "slowapi", specifier = ">=0.1.10" },
     { name = "sqlalchemy" },
     { name = "streamlit", specifier = ">=1.69.0" },
+    { name = "tenacity", specifier = ">=9.1.4" },
     { name = "uvicorn" },
 ]
 
