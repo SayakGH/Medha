@@ -68,21 +68,23 @@ def ingest_document(
         file_path = _resolve_storage_path(document.storage_path)
         chunks = load_document_chunks(file_path)
 
-        if chunks:
-            ids: list[str] = []
-            for idx, chunk in enumerate(chunks):
-                chunk.metadata.update(
-                    {
-                        "course_id": course_id,
-                        "subtopic_id": document.subtopic_id,
-                        "document_id": document.id,
-                        "filename": document.filename,
-                    }
-                )
-                ids.append(f"doc_{document.id}_chunk_{idx}")
+        if not chunks:
+            raise ValueError("Document contains no extractable text")
 
-            vector_store = get_vector_store()
-            vector_store.add_documents(chunks, ids=ids)
+        ids: list[str] = []
+        for idx, chunk in enumerate(chunks):
+            chunk.metadata.update(
+                {
+                    "course_id": course_id,
+                    "subtopic_id": document.subtopic_id,
+                    "document_id": document.id,
+                    "filename": document.filename,
+                }
+            )
+            ids.append(f"doc_{document.id}_chunk_{idx}")
+
+        vector_store = get_vector_store()
+        vector_store.add_documents(chunks, ids=ids)
 
         document.ingestion_status = "completed"
         document.ingestion_error = None

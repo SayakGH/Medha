@@ -1,9 +1,6 @@
-import os
-
-from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-load_dotenv()
+from medha.config import settings
 
 
 def get_llm():
@@ -11,18 +8,14 @@ def get_llm():
     Return the configured Gemini LLM client.
     """
 
-    api_key = os.getenv("GOOGLE_API_KEY")
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-
-    if not api_key:
+    if not settings.GOOGLE_API_KEY:
         raise RuntimeError(
             "GOOGLE_API_KEY is missing from .env"
         )
 
     return ChatGoogleGenerativeAI(
-        model=model,
-        google_api_key=api_key,
-        temperature=0.2,
+        model=settings.GOOGLE_CHAT_MODEL,
+        google_api_key=settings.GOOGLE_API_KEY,
         max_retries=0,
         timeout=20
     )

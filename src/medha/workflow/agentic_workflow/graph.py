@@ -1,11 +1,15 @@
+import sqlite3
+from pathlib import Path
+
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import StateGraph, START, END
+
+from medha.config import settings
 
 from .state import LearningState
 from .supervisor import supervisor_node, route_from_supervisor
 from .agents.quiz_generator import quiz_generator_node
 from .agents.analyst_revision import analyst_revision_node
-import sqlite3
-from langgraph.checkpoint.sqlite import SqliteSaver
 
 def route_after_analysis(state: LearningState) -> str:
     """
@@ -125,10 +129,9 @@ def build_graph(checkpointer=None):
     return builder.compile(checkpointer=checkpointer)
 
 
-checkpoint_connection = sqlite3.connect(
-    "medha_checkpoints.db",
-    check_same_thread=False
-)
+checkpoint_path = Path(settings.AGENTIC_CHECKPOINT_DB_PATH)
+checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+checkpoint_connection = sqlite3.connect(str(checkpoint_path), check_same_thread=False)
 
 checkpointer = SqliteSaver(checkpoint_connection)
 

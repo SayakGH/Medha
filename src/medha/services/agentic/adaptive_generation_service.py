@@ -130,26 +130,6 @@ def generate_next_question(
                 existing_questions=existing_question_texts,
             )
 
-            question_text = generated["question"]
-
-            # Additional duplicate protection.
-            is_duplicate = any(
-                is_similar_question(
-                    question_text,
-                    existing_question,
-                )
-                for existing_question in existing_question_texts
-            )
-
-            if is_duplicate:
-
-                logger.warning(
-                    "Similar question rejected for subtopic %s",
-                    subtopic_id,
-                )
-
-                continue
-
             logger.info(
                 "Gemini question generated for subtopic %s",
                 subtopic_id,
@@ -160,9 +140,11 @@ def generate_next_question(
         except Exception as exc:
 
             logger.warning(
-                "Gemini generation failed for subtopic %s: %s",
+                "Adaptive question generation failed for subtopic %s: %s: %s",
                 subtopic_id,
                 type(exc).__name__,
+                exc,
+                exc_info=True,
             )
 
     # -----------------------------------------

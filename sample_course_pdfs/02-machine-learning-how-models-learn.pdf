@@ -1,0 +1,43 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 1203 >>
+stream
+BT /F1 18 Tf 50 750 Td (How Machine Learning Models Learn) Tj ET
+BT /F1 10 Tf 50 711 Td (Machine learning is a way to build a model from examples. In supervised learning, each) Tj ET
+BT /F1 10 Tf 50 697 Td (training example includes an input and a known answer called a label. For example, an) Tj ET
+BT /F1 10 Tf 50 683 Td (email and its spam or not-spam label can help train a spam classifier.) Tj ET
+BT /F1 10 Tf 50 655 Td (The training set is used to adjust the model. A validation set helps choose settings while) Tj ET
+BT /F1 10 Tf 50 641 Td (developing it. A separate test set estimates how well the finished model works on examples) Tj ET
+BT /F1 10 Tf 50 627 Td (it has not seen. Reusing test examples during development can make the final score) Tj ET
+BT /F1 10 Tf 50 613 Td (misleading.) Tj ET
+BT /F1 10 Tf 50 585 Td (A model can overfit by memorizing training examples instead of learning a useful pattern.) Tj ET
+BT /F1 10 Tf 50 571 Td (Collecting representative data and checking performance on unseen examples help reveal) Tj ET
+BT /F1 10 Tf 50 557 Td (this problem. Good results on one dataset do not guarantee good results for every user or) Tj ET
+BT /F1 10 Tf 50 543 Td (context.) Tj ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000311 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1565
+%%EOF

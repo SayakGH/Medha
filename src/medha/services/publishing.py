@@ -56,6 +56,13 @@ def validate_course_for_publishing(
             issues.append(
                 "At least one document is required"
             )
+        else:
+            for document in subtopic.documents:
+                if document.ingestion_status != "completed":
+                    issues.append(
+                        f"Document {document.id} is not ready "
+                        f"(ingestion status: {document.ingestion_status})"
+                    )
 
         if question_count == 0:
             issues.append(

@@ -129,7 +129,7 @@ uv run uvicorn medha.main:app --reload
 
 Open the [interactive API documentation](http://127.0.0.1:8000/docs).
 
-Configure the application's existing environment variables, including the database URL and JWT secret, according to the project's settings module. Use a randomly generated secret of at least 32 bytes for HS256:
+Copy `.env.example` to `.env` and set the database URL, JWT secret, and provider keys you use. Runtime environment values are read in `src/medha/config/settings.py`. Use a randomly generated secret of at least 32 bytes for HS256:
 
 ```powershell
 uv run python -c "import secrets; print(secrets.token_hex(32))"
