@@ -1,14 +1,11 @@
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from medha.database import get_db
+from medha.repositories import CourseRepository, SubtopicRepository, PracticeRepository
 from medha.middlewares.dependencies import get_current_user
 
 from medha.models import User
-from medha.models.course import Course
-from medha.models.subtopic import Subtopic
 from medha.models.practice import PracticeSession, PracticeQuestion
 
 from medha.schemas.practice import (
@@ -41,14 +38,7 @@ def learner(user):
 
 
 def course_or_404(db, course_id):
-    course = (
-        db.query(Course)
-        .filter(
-            Course.id == course_id,
-            Course.is_published.is_(True),
-        )
-        .first()
-    )
+    course = CourseRepository(db).course_by_id(course_id, published_only=True)
 
     if course is None:
         raise HTTPException(
@@ -60,14 +50,7 @@ def course_or_404(db, course_id):
 
 
 def session_or_404(db, session_id, user):
-    session = (
-        db.query(PracticeSession)
-        .filter_by(
-            id=session_id,
-            learner_id=user.id,
-        )
-        .first()
-    )
+    session = PracticeRepository(db).practice_session(session_id, user.id)
 
     if session is None:
         raise HTTPException(
@@ -87,14 +70,7 @@ def valid_topics(db, course_id, ids):
             detail="Select at least one subtopic",
         )
 
-    found = (
-        db.query(Subtopic)
-        .filter(
-            Subtopic.course_id == course_id,
-            Subtopic.id.in_(ids),
-        )
-        .count()
-    )
+    found = SubtopicRepository(db).count_subtopics_in_course(course_id, ids)
 
     if found != len(ids):
         raise HTTPException(
@@ -108,24 +84,13 @@ def valid_topics(db, course_id, ids):
 def finish_session(db, session):
     """Mark a practice session as finished."""
 
-    if session.status == "active":
-        session.status = "finished"
-        session.finished_at = datetime.now(timezone.utc)
-        db.commit()
-        db.refresh(session)
+    PracticeRepository(db).finish_practice_session(session)
 
 
 def answered_count_for_session(db, session_id):
     """Count persisted answers, not just agent response values."""
 
-    return (
-        db.query(PracticeQuestion)
-        .filter(
-            PracticeQuestion.session_id == session_id,
-            PracticeQuestion.answered_at.isnot(None),
-        )
-        .count()
-    )
+    return PracticeRepository(db).answered_practice_count(session_id)
 
 
 def invoke_agentic_workflow(
@@ -269,9 +234,7 @@ def start(
         question_count=payload.question_count,
     )
 
-    db.add(session)
-    db.commit()
-    db.refresh(session)
+    PracticeRepository(db).save(session)
 
     return PracticeStart(
         session_id=session.id,
@@ -315,8 +278,7 @@ def update_topics(
         payload.topic_ids,
     )
 
-    db.commit()
-    db.refresh(session)
+    PracticeRepository(db).commit_changes(session)
 
     return PracticeStart(
         session_id=session.id,
@@ -353,12 +315,7 @@ def get_question(
             detail="Session is finished",
         )
 
-    questions = (
-        db.query(PracticeQuestion)
-        .filter_by(session_id=session.id)
-        .order_by(PracticeQuestion.position)
-        .all()
-    )
+    questions = PracticeRepository(db).practice_questions(session.id)
 
     # Preserve an existing unanswered question.
     if questions and questions[-1].answered_at is None:
@@ -421,9 +378,7 @@ def get_question(
             explanation=generated.get("explanation", ""),
         )
 
-        db.add(q)
-        db.commit()
-        db.refresh(q)
+        PracticeRepository(db).save(q)
 
     return QuestionPublic(
         id=q.id,
@@ -463,14 +418,7 @@ def answer(
             detail="Session is finished",
         )
 
-    question = (
-        db.query(PracticeQuestion)
-        .filter_by(
-            id=payload.question_id,
-            session_id=session.id,
-        )
-        .first()
-    )
+    question = PracticeRepository(db).practice_question(session.id, payload.question_id)
 
     if question is None:
         raise HTTPException(
@@ -484,12 +432,7 @@ def answer(
             detail="Question already answered",
         )
 
-    latest = (
-        db.query(PracticeQuestion)
-        .filter_by(session_id=session.id)
-        .order_by(PracticeQuestion.position.desc())
-        .first()
-    )
+    latest = PracticeRepository(db).latest_practice_question(session.id)
 
     if latest is None or latest.id != question.id:
         raise HTTPException(
@@ -523,17 +466,9 @@ def answer(
     # Analyst commits through a separate database session.
     # End this route's read transaction so the next query
     # observes the Analyst's committed answer.
-    db.rollback()
-    db.expire_all()
+    PracticeRepository(db).reset_after_external_commit()
 
-    persisted_question = (
-        db.query(PracticeQuestion)
-        .filter_by(
-            id=payload.question_id,
-            session_id=session.id,
-        )
-        .first()
-    )
+    persisted_question = PracticeRepository(db).practice_question(session.id, payload.question_id)
 
     if (
         persisted_question is None
@@ -608,14 +543,7 @@ def report(
         user,
     )
 
-    questions = (
-        db.query(PracticeQuestion)
-        .filter(
-            PracticeQuestion.session_id == session.id,
-            PracticeQuestion.answered_at.isnot(None),
-        )
-        .all()
-    )
+    questions = PracticeRepository(db).answered_practice_questions(session.id)
 
     count = len(questions)
 
@@ -678,15 +606,7 @@ def history(
     learner(user)
     course_or_404(db, course_id)
 
-    sessions = (
-        db.query(PracticeSession)
-        .filter_by(
-            course_id=course_id,
-            learner_id=user.id,
-        )
-        .order_by(PracticeSession.created_at.desc())
-        .all()
-    )
+    sessions = PracticeRepository(db).practice_sessions_for_course(course_id, user.id)
 
     return [
         {

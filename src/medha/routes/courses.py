@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from medha.database import get_db
+from medha.repositories import CourseRepository
 from medha.middlewares.dependencies import (
     get_current_user,
     require_admin
@@ -43,9 +44,7 @@ def create_course(
         is_published=False
     )
 
-    db.add(course)
-    db.commit()
-    db.refresh(course)
+    CourseRepository(db).save(course)
 
     return course
 
@@ -58,14 +57,7 @@ def get_courses(
     current_user: User = Depends(get_current_user)
 ):
 
-    query = db.query(Course)
-
-    if current_user.role != "admin":
-        query = query.filter(
-            Course.is_published.is_(True)
-        )
-
-    return query.order_by(Course.id).all()
+    return CourseRepository(db).courses(published_only=current_user.role != "admin")
 
 @router.get(
     "/{course_id}",
@@ -77,9 +69,7 @@ def get_course(
     current_user: User = Depends(get_current_user)
 ):
 
-    course = db.query(Course).filter(
-        Course.id == course_id
-    ).first()
+    course = CourseRepository(db).course_by_id(course_id)
 
     if course is None:
         raise HTTPException(
@@ -109,9 +99,7 @@ def update_course(
     admin: User = Depends(require_admin)
 ):
 
-    course = db.query(Course).filter(
-        Course.id == course_id
-    ).first()
+    course = CourseRepository(db).course_by_id(course_id)
 
     if course is None:
         raise HTTPException(
@@ -137,8 +125,7 @@ def update_course(
     for key, value in update_data.items():
         setattr(course, key, value)
 
-    db.commit()
-    db.refresh(course)
+    CourseRepository(db).commit_changes(course)
 
     return course
 
@@ -152,9 +139,7 @@ def get_publish_status(
     admin: User = Depends(require_admin)
 ):
 
-    course = db.query(Course).filter(
-        Course.id == course_id
-    ).first()
+    course = CourseRepository(db).course_by_id(course_id)
 
     if course is None:
         raise HTTPException(
@@ -178,9 +163,7 @@ def publish_course(
     admin: User = Depends(require_admin)
 ):
 
-    course = db.query(Course).filter(
-        Course.id == course_id
-    ).first()
+    course = CourseRepository(db).course_by_id(course_id)
 
     if course is None:
         raise HTTPException(
@@ -205,8 +188,7 @@ def publish_course(
     if not course.is_published:
         course.is_published = True
 
-        db.commit()
-        db.refresh(course)
+        CourseRepository(db).commit_changes(course)
 
     return validate_course_for_publishing(
         db=db,

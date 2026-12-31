@@ -5,11 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from medha.database import get_db
+from medha.repositories import CourseRepository, SubtopicRepository, ChatRepository
 from medha.middlewares.dependencies import get_current_user
 from medha.models import User
 from medha.models.chat import ChatConversation
 from medha.models.course import Course
-from medha.models.subtopic import Subtopic
 from medha.schemas.chat import (
     ChatConversationSummary,
     ChatHistoryResponse,
@@ -29,7 +29,7 @@ def _get_accessible_course(
     db: Session,
     current_user: User,
 ) -> Course:
-    course = db.query(Course).filter(Course.id == course_id).first()
+    course = CourseRepository(db).course_by_id(course_id)
     if course is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -53,14 +53,7 @@ def chat_with_course_documents(
     _get_accessible_course(course_id, db, current_user)
 
     if payload.subtopic_id is not None:
-        subtopic = (
-            db.query(Subtopic)
-            .filter(
-                Subtopic.id == payload.subtopic_id,
-                Subtopic.course_id == course_id,
-            )
-            .first()
-        )
+        subtopic = SubtopicRepository(db).subtopic_in_course(payload.subtopic_id, course_id)
         if subtopic is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -81,19 +74,9 @@ def chat_with_course_documents(
             user_id=current_user.id,
             title=message_text[:100],
         )
-        db.add(conversation)
-        db.commit()
-        db.refresh(conversation)
+        ChatRepository(db).save(conversation)
     else:
-        conversation = (
-            db.query(ChatConversation)
-            .filter(
-                ChatConversation.id == payload.conversation_id,
-                ChatConversation.course_id == course_id,
-                ChatConversation.user_id == current_user.id,
-            )
-            .first()
-        )
+        conversation = ChatRepository(db).conversation(payload.conversation_id, course_id, current_user.id)
         if conversation is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -109,7 +92,7 @@ def chat_with_course_documents(
     )
 
     conversation.updated_at = datetime.now(timezone.utc)
-    db.commit()
+    ChatRepository(db).commit_changes()
 
     return ChatResponse(
         conversation_id=conversation.id,
@@ -129,15 +112,7 @@ def list_course_conversations(
     current_user: User = Depends(get_current_user),
 ):
     _get_accessible_course(course_id, db, current_user)
-    return (
-        db.query(ChatConversation)
-        .filter(
-            ChatConversation.course_id == course_id,
-            ChatConversation.user_id == current_user.id,
-        )
-        .order_by(ChatConversation.updated_at.desc())
-        .all()
-    )
+    return ChatRepository(db).conversations_for_course(course_id, current_user.id)
 
 
 @router.get(
@@ -151,15 +126,7 @@ def get_course_chat_history(
     current_user: User = Depends(get_current_user),
 ):
     _get_accessible_course(course_id, db, current_user)
-    conversation = (
-        db.query(ChatConversation)
-        .filter(
-            ChatConversation.id == conversation_id,
-            ChatConversation.course_id == course_id,
-            ChatConversation.user_id == current_user.id,
-        )
-        .first()
-    )
+    conversation = ChatRepository(db).conversation(conversation_id, course_id, current_user.id)
     if conversation is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

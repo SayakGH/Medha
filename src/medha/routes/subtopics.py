@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from medha.database import get_db
+from medha.repositories import CourseRepository, SubtopicRepository
 
 from medha.middlewares.dependencies import (
     get_current_user,
@@ -9,7 +10,6 @@ from medha.middlewares.dependencies import (
 )
 
 from medha.models import User
-from medha.models.course import Course
 from medha.models.subtopic import Subtopic
 
 from medha.schemas.subtopic import (
@@ -34,9 +34,7 @@ def create_subtopic(
     admin: User = Depends(require_admin)
 ):
 
-    course = db.query(Course).filter(
-        Course.id == course_id
-    ).first()
+    course = CourseRepository(db).course_by_id(course_id)
 
     if course is None:
         raise HTTPException(
@@ -53,9 +51,7 @@ def create_subtopic(
         sequence_order=payload.sequence_order
     )
 
-    db.add(subtopic)
-    db.commit()
-    db.refresh(subtopic)
+    SubtopicRepository(db).save(subtopic)
 
     return subtopic
 
@@ -69,9 +65,7 @@ def get_course_subtopics(
     current_user: User = Depends(get_current_user)
 ):
 
-    course = db.query(Course).filter(
-        Course.id == course_id
-    ).first()
+    course = CourseRepository(db).course_by_id(course_id)
 
     if course is None:
         raise HTTPException(
@@ -88,12 +82,7 @@ def get_course_subtopics(
             detail="Course not found"
         )
 
-    subtopics = db.query(Subtopic).filter(
-        Subtopic.course_id == course_id
-    ).order_by(
-        Subtopic.sequence_order,
-        Subtopic.id
-    ).all()
+    subtopics = SubtopicRepository(db).subtopics_for_course(course_id)
 
     return subtopics
 
@@ -107,9 +96,7 @@ def get_subtopic(
     current_user: User = Depends(get_current_user)
 ):
 
-    subtopic = db.query(Subtopic).filter(
-        Subtopic.id == subtopic_id
-    ).first()
+    subtopic = SubtopicRepository(db).subtopic_by_id(subtopic_id)
 
     if subtopic is None:
         raise HTTPException(
@@ -140,9 +127,7 @@ def update_subtopic(
     admin: User = Depends(require_admin)
 ):
 
-    subtopic = db.query(Subtopic).filter(
-        Subtopic.id == subtopic_id
-    ).first()
+    subtopic = SubtopicRepository(db).subtopic_by_id(subtopic_id)
 
     if subtopic is None:
         raise HTTPException(
@@ -179,7 +164,6 @@ def update_subtopic(
     for key, value in update_data.items():
         setattr(subtopic, key, value)
 
-    db.commit()
-    db.refresh(subtopic)
+    SubtopicRepository(db).commit_changes(subtopic)
 
     return subtopic

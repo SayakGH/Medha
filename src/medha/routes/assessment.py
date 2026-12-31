@@ -4,13 +4,13 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
-    status
 )
 
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from medha.database import get_db
+from medha.repositories import CourseRepository, InitialQuizRepository, AssessmentRepository
 
 from medha.middlewares.dependencies import (
     get_current_user,
@@ -18,13 +18,9 @@ from medha.middlewares.dependencies import (
 )
 
 from medha.models import User
-from medha.models.course import Course
-from medha.models.subtopic import Subtopic
-from medha.models.initial_quiz import InitialQuizQuestion
 
 from medha.models.assessment import (
     InitialQuizAttempt,
-    InitialQuizAnswer
 )
 
 from medha.schemas.assessment import (
@@ -51,17 +47,7 @@ def require_learner(current_user):
 
 def get_attempt(db, learner_id, course_id):
 
-    return (
-        db.query(InitialQuizAttempt)
-        .options(
-            selectinload(InitialQuizAttempt.answers)
-        )
-        .filter(
-            InitialQuizAttempt.learner_id == learner_id,
-            InitialQuizAttempt.course_id == course_id
-        )
-        .first()
-    )
+    return AssessmentRepository(db).assessment_attempt(learner_id, course_id)
 
 
 def build_start_response(attempt):
@@ -102,10 +88,7 @@ def start_assessment(
 
     require_learner(current_user)
 
-    course = db.query(Course).filter(
-        Course.id == course_id,
-        Course.is_published.is_(True)
-    ).first()
+    course = CourseRepository(db).course_by_id(course_id, published_only=True)
 
     if course is None:
         raise HTTPException(
@@ -129,21 +112,7 @@ def start_assessment(
 
         return build_start_response(existing_attempt)
 
-    questions = (
-        db.query(InitialQuizQuestion)
-        .join(
-            Subtopic,
-            InitialQuizQuestion.subtopic_id == Subtopic.id
-        )
-        .filter(
-            Subtopic.course_id == course_id
-        )
-        .order_by(
-            Subtopic.sequence_order,
-            InitialQuizQuestion.id
-        )
-        .all()
-    )
+    questions = InitialQuizRepository(db).questions_for_course(course_id)
 
     if not questions:
         raise HTTPException(
@@ -157,36 +126,10 @@ def start_assessment(
         status="in_progress"
     )
 
-    db.add(attempt)
-    db.flush()
-
-    for question in questions:
-
-        snapshot = {
-            "question": question.question,
-            "option_a": question.option_a,
-            "option_b": question.option_b,
-            "option_c": question.option_c,
-            "option_d": question.option_d,
-            "correct_option": question.correct_option,
-            "explanation": question.explanation,
-            "difficulty": question.difficulty,
-            "subtopic_title": question.subtopic.title
-        }
-
-        db.add(
-            InitialQuizAnswer(
-                attempt_id=attempt.id,
-                question_id=question.id,
-                subtopic_id=question.subtopic_id,
-                question_snapshot=snapshot
-            )
-        )
-
     try:
-        db.commit()
+        AssessmentRepository(db).create_assessment_attempt(attempt, questions)
     except IntegrityError:
-        db.rollback()
+        AssessmentRepository(db).rollback()
 
         # Another concurrent request may have created the attempt.
         raise HTTPException(
@@ -273,11 +216,9 @@ def submit_assessment(
     attempt.status = "submitted"
     attempt.submitted_at = datetime.now(timezone.utc)
 
-    db.commit()
+    AssessmentRepository(db).commit_changes()
 
-    course = db.query(Course).filter(
-        Course.id == course_id
-    ).first()
+    course = CourseRepository(db).course_by_id(course_id)
 
     attempt = get_attempt(
         db,
@@ -314,9 +255,7 @@ def get_my_assessment_report(
             detail="Completed assessment report not found"
         )
 
-    course = db.query(Course).filter(
-        Course.id == course_id
-    ).first()
+    course = CourseRepository(db).course_by_id(course_id)
 
     return generate_assessment_report(
         attempt,
@@ -334,9 +273,7 @@ def get_learner_report(
     admin: User = Depends(require_admin)
 ):
 
-    course = db.query(Course).filter(
-        Course.id == course_id
-    ).first()
+    course = CourseRepository(db).course_by_id(course_id)
 
     if course is None:
         raise HTTPException(

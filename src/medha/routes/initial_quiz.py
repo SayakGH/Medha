@@ -8,6 +8,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from medha.database import get_db
+from medha.repositories import CourseRepository, SubtopicRepository, InitialQuizRepository
 
 from medha.middlewares.dependencies import (
     get_current_user,
@@ -15,8 +16,6 @@ from medha.middlewares.dependencies import (
 )
 
 from medha.models import User
-from medha.models.course import Course
-from medha.models.subtopic import Subtopic
 from medha.models.initial_quiz import InitialQuizQuestion
 
 from medha.schemas.initial_quiz import (
@@ -43,9 +42,7 @@ def create_question(
     admin: User = Depends(require_admin)
 ):
 
-    subtopic = db.query(Subtopic).filter(
-        Subtopic.id == subtopic_id
-    ).first()
+    subtopic = SubtopicRepository(db).subtopic_by_id(subtopic_id)
 
     if subtopic is None:
         raise HTTPException(
@@ -60,9 +57,7 @@ def create_question(
         **payload.model_dump()
     )
 
-    db.add(question)
-    db.commit()
-    db.refresh(question)
+    InitialQuizRepository(db).save(question)
 
     return question
 
@@ -78,9 +73,7 @@ def create_questions_bulk(
     admin: User = Depends(require_admin)
 ):
 
-    subtopic = db.query(Subtopic).filter(
-        Subtopic.id == subtopic_id
-    ).first()
+    subtopic = SubtopicRepository(db).subtopic_by_id(subtopic_id)
 
     if subtopic is None:
         raise HTTPException(
@@ -98,16 +91,11 @@ def create_questions_bulk(
         for item in payload.questions
     ]
 
-    db.add_all(questions)
-
     try:
-        db.commit()
+        InitialQuizRepository(db).save_many(questions)
     except Exception:
-        db.rollback()
+        InitialQuizRepository(db).rollback()
         raise
-
-    for question in questions:
-        db.refresh(question)
 
     return questions
 
@@ -122,9 +110,7 @@ def get_subtopic_questions(
     admin: User = Depends(require_admin)
 ):
 
-    subtopic = db.query(Subtopic).filter(
-        Subtopic.id == subtopic_id
-    ).first()
+    subtopic = SubtopicRepository(db).subtopic_by_id(subtopic_id)
 
     if subtopic is None:
         raise HTTPException(
@@ -132,11 +118,7 @@ def get_subtopic_questions(
             detail="Subtopic not found"
         )
 
-    return db.query(InitialQuizQuestion).filter(
-        InitialQuizQuestion.subtopic_id == subtopic_id
-    ).order_by(
-        InitialQuizQuestion.id
-    ).all()
+    return InitialQuizRepository(db).questions_for_subtopic(subtopic_id)
 
 @router.patch(
     "/questions/{question_id}",
@@ -149,9 +131,7 @@ def update_question(
     admin: User = Depends(require_admin)
 ):
 
-    question = db.query(InitialQuizQuestion).filter(
-        InitialQuizQuestion.id == question_id
-    ).first()
+    question = InitialQuizRepository(db).question_by_id(question_id)
 
     if question is None:
         raise HTTPException(
@@ -185,8 +165,7 @@ def update_question(
     for key, value in update_data.items():
         setattr(question, key, value)
 
-    db.commit()
-    db.refresh(question)
+    InitialQuizRepository(db).commit_changes(question)
 
     return question
 
@@ -201,9 +180,7 @@ def delete_question(
     admin: User = Depends(require_admin)
 ):
 
-    question = db.query(InitialQuizQuestion).filter(
-        InitialQuizQuestion.id == question_id
-    ).first()
+    question = InitialQuizRepository(db).question_by_id(question_id)
 
     if question is None:
         raise HTTPException(
@@ -213,8 +190,7 @@ def delete_question(
 
     ensure_course_editable(question.subtopic.course)
 
-    db.delete(question)
-    db.commit()
+    InitialQuizRepository(db).delete(question)
 
 @router.get(
     "/courses/{course_id}/initial-quiz",
@@ -232,10 +208,7 @@ def get_initial_quiz(
             detail="Learner access required"
         )
 
-    course = db.query(Course).filter(
-        Course.id == course_id,
-        Course.is_published.is_(True)
-    ).first()
+    course = CourseRepository(db).course_by_id(course_id, published_only=True)
 
     if course is None:
         raise HTTPException(
@@ -243,21 +216,7 @@ def get_initial_quiz(
             detail="Published course not found"
         )
 
-    questions = (
-        db.query(InitialQuizQuestion)
-        .join(
-            Subtopic,
-            InitialQuizQuestion.subtopic_id == Subtopic.id
-        )
-        .filter(
-            Subtopic.course_id == course_id
-        )
-        .order_by(
-            Subtopic.sequence_order,
-            InitialQuizQuestion.id
-        )
-        .all()
-    )
+    questions = InitialQuizRepository(db).questions_for_course(course_id)
 
     return InitialQuizResponse(
         course_id=course_id,
