@@ -569,6 +569,25 @@ def report(
         and count < total_questions
     )
 
+    # Course-wide revision recommendations through LangGraph.
+    revision_plan = []
+
+    try:
+        revision_response = invoke_agentic_workflow(
+            action="analyze_results",
+            user=user,
+            session=session,
+        )
+
+        revision_plan = revision_response.get(
+            "revision_plan", []
+        )
+
+    except HTTPException:
+        # Keep the session report available if revision
+        # analysis is unavailable.
+        revision_plan = []
+
     return PracticeReport(
         session_id=session.id,
         status=session.status,
@@ -590,6 +609,7 @@ def report(
             session.course_id,
             session.id,
         ),
+        revision_plan=revision_plan,
     )
 
 
