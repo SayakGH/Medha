@@ -4,6 +4,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from medha.database import get_db
+from medha.repositories import UserRepository
 from medha.models import User
 from medha.security import verify_access_token
 
@@ -29,7 +30,7 @@ def get_current_user(
     except (jwt.InvalidTokenError, ValueError, TypeError):
         raise unauthorized
 
-    user = db.query(User).filter(User.id == user_id).first()
+    user = UserRepository(db).user_by_id(user_id)
     if user is None or not user.is_active:
         raise unauthorized
 

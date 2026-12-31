@@ -9,9 +9,10 @@ from fastapi import (
     status
 )
 
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
 from medha.database import get_db
+from medha.repositories import SubtopicRepository, DocumentRepository
 
 from medha.middlewares.dependencies import (
     get_current_user,
@@ -20,7 +21,6 @@ from medha.middlewares.dependencies import (
 
 from medha.models import User
 from medha.models.document import Document
-from medha.models.subtopic import Subtopic
 
 from medha.schemas.document import DocumentResponse
 
@@ -55,9 +55,7 @@ def upload_document(
     admin: User = Depends(require_admin)
 ):
 
-    subtopic = db.query(Subtopic).filter(
-        Subtopic.id == subtopic_id
-    ).first()
+    subtopic = SubtopicRepository(db).subtopic_by_id(subtopic_id)
 
     if subtopic is None:
         raise HTTPException(
@@ -80,22 +78,14 @@ def upload_document(
         uploaded_by=admin.id
     )
 
-    db.add(document)
-
     try:
-        db.commit()
-        db.refresh(document)
-
+        DocumentRepository(db).save(document)
     except Exception:
-        db.rollback()
+        DocumentRepository(db).rollback()
         delete_local_document(storage_path)
         raise
 
-    session_factory = sessionmaker(
-        autocommit=False,
-        autoflush=False,
-        bind=db.get_bind(),
-    )
+    session_factory = DocumentRepository(db).ingestion_session_factory()
     background_tasks.add_task(ingest_document, document.id, session_factory)
 
     return document
@@ -110,9 +100,7 @@ def get_documents(
     current_user: User = Depends(get_current_user)
 ):
 
-    subtopic = db.query(Subtopic).filter(
-        Subtopic.id == subtopic_id
-    ).first()
+    subtopic = SubtopicRepository(db).subtopic_by_id(subtopic_id)
 
     if subtopic is None:
         raise HTTPException(
@@ -129,9 +117,7 @@ def get_documents(
             detail="Subtopic not found"
         )
 
-    return db.query(Document).filter(
-        Document.subtopic_id == subtopic_id
-    ).all()
+    return DocumentRepository(db).documents_for_subtopic(subtopic_id)
 
 @router.get(
     "/documents/{document_id}/download"
@@ -142,9 +128,7 @@ def download_document(
     current_user: User = Depends(get_current_user)
 ):
 
-    document = db.query(Document).filter(
-        Document.id == document_id
-    ).first()
+    document = DocumentRepository(db).document_by_id(document_id)
 
     if document is None:
         raise HTTPException(
@@ -187,9 +171,7 @@ def delete_document(
     admin: User = Depends(require_admin)
 ):
 
-    document = db.query(Document).filter(
-        Document.id == document_id
-    ).first()
+    document = DocumentRepository(db).document_by_id(document_id)
 
     if document is None:
         raise HTTPException(
@@ -204,10 +186,8 @@ def delete_document(
     delete_document_vectors(document.id)
     delete_local_document(storage_path)
 
-    db.delete(document)
-
     try:
-        db.commit()
+        DocumentRepository(db).delete(document)
     except Exception:
-        db.rollback()
+        DocumentRepository(db).rollback()
         raise
