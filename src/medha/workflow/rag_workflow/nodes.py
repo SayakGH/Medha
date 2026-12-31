@@ -1,9 +1,10 @@
 """RAG workflow nodes with retrieval caching and LLM fallback."""
 
 import json
+import logging
 import time
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from medha.config import settings
@@ -11,11 +12,13 @@ from medha.database.disk_cache import DiskCache
 from medha.services.ingestion_service import get_vector_store
 from medha.services.llm_service import invoke_llm
 from medha.workflow.rag_workflow.hybrid_retrieval import hybrid_search
-from medha.workflow.rag_workflow.prompt import build_rag_system_prompt
+from medha.workflow.rag_workflow.prompt import AGENT_SYSTEM_PROMPT, build_rag_system_prompt
 from medha.workflow.rag_workflow.reranking import rerank_documents
 from medha.workflow.rag_workflow.rewrite_checker import needs_contextualization
 from medha.workflow.rag_workflow.state import RagChatState
 
+
+logger = logging.getLogger(__name__)
 
 # Cache configuration
 retrieval_cache = DiskCache()
@@ -39,14 +42,6 @@ def extract_text(content: object) -> str:
         return "\n".join(parts)
 
     return str(content)
-
-# Initialize once at module level
-query_rewrite_llm = ChatGoogleGenerativeAI(
-    model=settings.GOOGLE_CHAT_MODEL,
-    google_api_key=settings.GOOGLE_API_KEY,
-    max_tokens=128,
-    max_retries=0,
-)
 
 QUERY_REWRITE_CACHE_TTL = 24 * 60 * 60
 
@@ -134,6 +129,12 @@ def contextualize_query(state: RagChatState) -> str:
     start = time.perf_counter()
 
     try:
+        query_rewrite_llm = ChatGoogleGenerativeAI(
+            model=settings.GOOGLE_CHAT_MODEL,
+            google_api_key=settings.GOOGLE_API_KEY,
+            max_tokens=128,
+            max_retries=0,
+        )
         response = query_rewrite_llm.invoke([
             HumanMessage(content=prompt)
         ])
@@ -173,13 +174,16 @@ def contextualize_query(state: RagChatState) -> str:
 
     return rewritten_query
 
-def retrieve_node(state: RagChatState) -> dict:
-    """Retrieve relevant document chunks with exact retrieval caching."""
+def retrieve_context(query: str, state: RagChatState) -> dict:
+    """Retrieve course-scoped chunks using the existing cached RAG pipeline."""
 
-    # Step 1: Prepare query
-    query = contextualize_query(state)
+    print("DETERMINISTIC RAG FALLBACK EXECUTED")
 
-    # Step 2: Generate cache key
+    query = query.strip()
+    if not query:
+        return {"context": "", "sources": []}
+
+    # Generate cache key
     cache_data = json.dumps(
         {
             "query": query,
@@ -292,6 +296,8 @@ def generate_node(state: RagChatState) -> dict:
     # Step 2: Generate response cache key
     cache_data = json.dumps(
         {
+            "course_id": state["course_id"],
+            "subtopic_id": state.get("subtopic_id"),
             "primary_model": settings.GOOGLE_CHAT_MODEL,
             "fallback_model": settings.GROQ_CHAT_MODEL,
             "google_enabled": bool(settings.GOOGLE_API_KEY),
@@ -344,3 +350,104 @@ def generate_node(state: RagChatState) -> dict:
     return {
         "messages": [response]
     }
+
+
+def visible_messages(messages):
+    """Keep only user messages and final assistant messages."""
+    return [
+        message for message in messages
+        if isinstance(message, HumanMessage)
+        or (
+            isinstance(message, AIMessage)
+            and not message.tool_calls
+            and not getattr(message, "invalid_tool_calls", [])
+        )
+    ]
+
+
+def retrieve_node(state: RagChatState) -> dict:
+    """Legacy deterministic retrieval, used if agent routing fails."""
+    clean_state = {**state, "messages": visible_messages(state["messages"])}
+    query = contextualize_query(clean_state)
+    return retrieve_context(query, state)
+
+
+def agent_node(state: RagChatState) -> dict:
+    """Select whether retrieval is needed and formulate a standalone query."""
+    # Local import avoids a circular dependency with the retrieval tool.
+    from medha.workflow.rag_workflow.tools import search_course_documents
+
+    print("AGENT NODE EXECUTED")
+
+    try:
+        llm = ChatGoogleGenerativeAI(
+            model=settings.GOOGLE_CHAT_MODEL,
+            google_api_key=settings.GOOGLE_API_KEY,
+            max_retries=0,
+        )
+        llm_with_tools = llm.bind_tools([search_course_documents])
+        response = llm_with_tools.invoke([
+            SystemMessage(content=AGENT_SYSTEM_PROMPT),
+            *visible_messages(state["messages"]),
+        ])
+
+        if getattr(response, "invalid_tool_calls", []):
+            raise ValueError("The agent returned an invalid tool call.")
+        if not response.tool_calls and not extract_text(response.content).strip():
+            raise ValueError("The agent returned an empty answer.")
+
+        return {"messages": [response], "agent_failed": False}
+
+    except Exception:
+        logger.warning(
+            "Agent routing failed; falling back to deterministic RAG.",
+            exc_info=True,
+        )
+        return {"agent_failed": True}
+
+
+def generate_after_tools(state: RagChatState) -> dict:
+    """Collect the current tool batch and reuse cached answer generation."""
+    results = []
+
+    for message in reversed(state["messages"]):
+        if not isinstance(message, ToolMessage):
+            break
+        if isinstance(message.artifact, dict):
+            results.append(message.artifact)
+
+    results.reverse()
+
+    context = "\n\n---\n\n".join(
+        result["context"]
+        for result in results
+        if result.get("context")
+    )
+
+    sources = {}
+    for result in results:
+        for source in result.get("sources", []):
+            key = (source["document_id"], source["subtopic_id"])
+            sources[key] = source
+
+    generation_state = {
+        **state,
+        "messages": visible_messages(state["messages"]),
+        "context": context,
+        "sources": list(sources.values()),
+    }
+    response = generate_node(generation_state)
+
+    return {
+        **response,
+        "context": context,
+        "sources": list(sources.values()),
+    }
+
+
+def generate_after_fallback(state: RagChatState) -> dict:
+    """Use the original generation service with clean conversation history."""
+    return generate_node({
+        **state,
+        "messages": visible_messages(state["messages"]),
+    })
