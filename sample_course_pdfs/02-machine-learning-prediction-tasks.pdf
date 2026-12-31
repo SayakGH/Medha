@@ -1,0 +1,42 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 1167 >>
+stream
+BT /F1 18 Tf 50 750 Td (Classification and Regression) Tj ET
+BT /F1 10 Tf 50 711 Td (Classification chooses a category. A model might classify a message as spam or not spam.) Tj ET
+BT /F1 10 Tf 50 697 Td (Regression predicts a number. A model might estimate a house price or tomorrow's) Tj ET
+BT /F1 10 Tf 50 683 Td (electricity demand. The task type determines what output to expect.) Tj ET
+BT /F1 10 Tf 50 655 Td (For classification, accuracy is the fraction of examples classified correctly, but it can) Tj ET
+BT /F1 10 Tf 50 641 Td (hide poor performance on rare classes. Precision asks how often a positive prediction is) Tj ET
+BT /F1 10 Tf 50 627 Td (correct. Recall asks how many actual positives the model finds.) Tj ET
+BT /F1 10 Tf 50 599 Td (For regression, mean absolute error measures the average size of the prediction error in) Tj ET
+BT /F1 10 Tf 50 585 Td (the same units as the target. If a travel-time model has a mean absolute error of five) Tj ET
+BT /F1 10 Tf 50 571 Td (minutes, its predictions differ from actual times by five minutes on average. Always) Tj ET
+BT /F1 10 Tf 50 557 Td (compare metrics with the decision the model supports.) Tj ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000311 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1529
+%%EOF
