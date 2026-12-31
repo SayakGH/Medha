@@ -13,6 +13,7 @@ from medha.services.llm_service import invoke_llm
 from medha.workflow.rag_workflow.hybrid_retrieval import hybrid_search
 from medha.workflow.rag_workflow.prompt import build_rag_system_prompt
 from medha.workflow.rag_workflow.reranking import rerank_documents
+from medha.workflow.rag_workflow.rewrite_checker import needs_contextualization
 from medha.workflow.rag_workflow.state import RagChatState
 
 
@@ -39,8 +40,19 @@ def extract_text(content: object) -> str:
 
     return str(content)
 
+# Initialize once at module level
+query_rewrite_llm = ChatGoogleGenerativeAI(
+    model=settings.GOOGLE_CHAT_MODEL,
+    google_api_key=settings.GOOGLE_API_KEY,
+    max_tokens=128,
+    max_retries=0,
+)
+
+QUERY_REWRITE_CACHE_TTL = 24 * 60 * 60
+
+
 def contextualize_query(state: RagChatState) -> str:
-    """Rewrite follow-up questions into standalone questions using Google."""
+    """Rewrite context-dependent queries with caching and fallback."""
 
     messages = state["messages"]
 
@@ -53,59 +65,113 @@ def contextualize_query(state: RagChatState) -> str:
     if not user_messages:
         return ""
 
-    query = extract_text(user_messages[-1].content)
+    query = extract_text(user_messages[-1].content).strip()
 
-    # First question doesn't require contextualization
+    if not query:
+        return ""
+
+    # Step 1: Skip rewriting for the first question
     if len(user_messages) == 1:
+        print("Query rewriting SKIPPED: First question")
         return query
 
-    # Include the last six messages as conversation history
+    # Step 2: Skip rewriting for standalone questions
+    if not needs_contextualization(query):
+        print("Query rewriting SKIPPED: Standalone question")
+        return query
+
+    # Step 3: Prepare conversation history
     history = "\n".join(
         f"{message.type}: {extract_text(message.content)}"
         for message in messages[:-1][-6:]
     )
 
-    llm = ChatGoogleGenerativeAI(
-        model=settings.GOOGLE_CHAT_MODEL,
-        google_api_key=settings.GOOGLE_API_KEY,
-        max_tokens=300,
+    # Step 4: Generate query rewriting cache key
+    cache_data = json.dumps(
+        {
+            "query": query,
+            "history": history,
+            "course_id": state["course_id"],
+            "subtopic_id": state.get("subtopic_id"),
+            "model": settings.GOOGLE_CHAT_MODEL,
+            "prompt_version": "v1",
+        },
+        sort_keys=True,
+        default=str,
     )
 
+    # Step 5: Check query rewriting cache
+    cached = retrieval_cache.get(
+        "query_rewrite",
+        cache_data,
+    )
+
+    if cached is not None:
+        cache_age = time.time() - cached["timestamp"]
+
+        if cache_age < QUERY_REWRITE_CACHE_TTL:
+            print("Query rewriting cache HIT")
+            return cached["rewritten_query"]
+
+    print("Query rewriting cache MISS")
+
+    # Step 6: Build rewriting prompt
     prompt = (
-        "You are a query classification and rewriting assistant.\n"
-        "Determine whether the latest question depends on conversation history.\n\n"
+        "Rewrite the latest question as a standalone question "
+        "only if it depends on conversation history.\n\n"
         "Rules:\n"
-        "1. If the question is standalone, return it unchanged.\n"
-        "2. If it is a follow-up, rewrite it into a standalone question.\n"
-        "3. Preserve the original meaning and include the specific topic, "
-        "class, or concept from the conversation when needed.\n"
-        "4. Do not answer the question.\n"
-        "5. Return ONLY the final standalone question.\n\n"
+        "1. Return standalone questions unchanged.\n"
+        "2. Resolve references using conversation history.\n"
+        "3. Preserve the original meaning and intent.\n"
+        "4. Do not introduce new information.\n"
+        "5. Do not answer the question.\n"
+        "6. Return only the standalone question.\n\n"
         f"Conversation history:\n{history}\n\n"
         f"Latest question: {query}"
     )
 
-    try:
-        start = time.perf_counter()
+    # Step 7: Invoke rewriting LLM
+    start = time.perf_counter()
 
-        response = llm.invoke([
+    try:
+        response = query_rewrite_llm.invoke([
             HumanMessage(content=prompt)
         ])
 
-        latency = time.perf_counter() - start
-
         rewritten_query = extract_text(response.content).strip()
 
+        latency = time.perf_counter() - start
+
         print(f"Query rewriting latency: {latency:.3f} seconds")
+
+        # Handle empty model responses
+        if not rewritten_query:
+            print("Query rewriting returned empty response")
+            return query
+
         print(f"Original query: {query}")
         print(f"Rewritten query: {rewritten_query}")
 
-        return rewritten_query
-
     except Exception as exc:
-        raise RuntimeError(
-            "Query contextualization failed. Please retry."
-        ) from exc
+        latency = time.perf_counter() - start
+
+        print(f"Query rewriting failed after {latency:.3f} seconds")
+        print(f"Query rewriting error: {exc}")
+        print("Falling back to original query")
+
+        return query
+
+    # Step 8: Cache successfully rewritten query
+    retrieval_cache.set(
+        "query_rewrite",
+        cache_data,
+        {
+            "rewritten_query": rewritten_query,
+            "timestamp": time.time(),
+        },
+    )
+
+    return rewritten_query
 
 def retrieve_node(state: RagChatState) -> dict:
     """Retrieve relevant document chunks with exact retrieval caching."""
