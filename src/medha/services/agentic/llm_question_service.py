@@ -1,4 +1,4 @@
-﻿from typing import Literal
+from typing import Literal
 
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field, model_validator
@@ -14,6 +14,7 @@ from medha.tools.agentic.content_tools import get_approved_content
 
 from .question_validation_service import (
     validate_generated_question,
+    screen_prompt_injection,
 )
 
 from .llm_reliability_service import invoke_llm
@@ -126,6 +127,9 @@ def generate_grounded_mcq(
 
         if not trimmed.strip():
             continue
+
+        # Reject suspicious learning content before Gemini.
+        screen_prompt_injection(trimmed)
 
         selected_sections.append({
             **section,
