@@ -1,5 +1,5 @@
 from langchain_core.documents import Document
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage
 
 from medha.config import settings
 from medha.workflow.rag_workflow import nodes, reranking
@@ -34,7 +34,7 @@ def test_google_reranks_documents_and_invalid_output_falls_back(monkeypatch):
     assert [doc.id for doc in reranking.rerank_documents("What is the answer?", docs, k=2)] == ["a", "b"]
 
 
-def test_retrieve_node_uses_reranked_passages(monkeypatch):
+def test_retrieve_context_uses_reranked_passages(monkeypatch):
     class NoCache:
         def get(self, *args):
             return None
@@ -61,10 +61,9 @@ def test_retrieve_node_uses_reranked_passages(monkeypatch):
     monkeypatch.setattr(nodes, "hybrid_search", fake_hybrid)
     monkeypatch.setattr(nodes, "rerank_documents", fake_rerank)
 
-    result = nodes.retrieve_node({
+    result = nodes.retrieve_context("Explain this", {
         "course_id": 1,
         "subtopic_id": 2,
-        "messages": [HumanMessage(content="Explain this")],
     })
 
     assert calls[0] == ("hybrid", "Explain this", {"$and": [{"course_id": 1}, {"subtopic_id": 2}]}, 12)
