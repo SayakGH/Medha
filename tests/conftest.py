@@ -2,9 +2,12 @@ import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///./test_medha.db")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-at-least-32-bytes")
+os.environ.setdefault("REDIS_HOSTNAME", "localhost")
+os.environ.setdefault("REDIS_ACCESS_KEY", "test-redis-key")
 
 import pytest
 from fastapi.testclient import TestClient
+from redis import Redis
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -14,6 +17,13 @@ from medha.database import Base, get_db
 from medha.main import app
 from medha.models.user import User
 from medha.security.password import hash_password
+
+
+@pytest.fixture(autouse=True)
+def isolated_redis(monkeypatch):
+    values = {}
+    monkeypatch.setattr(Redis, "get", lambda self, key: values.get(key))
+    monkeypatch.setattr(Redis, "set", lambda self, key, value: values.__setitem__(key, value))
 
 
 @pytest.fixture(autouse=True)

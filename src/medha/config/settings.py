@@ -36,24 +36,12 @@ MAX_FILE_SIZE: int = 10 * 1024 * 1024
 CHUNK_SIZE: int = int(os.getenv("CHUNK_SIZE", "1000"))
 CHUNK_OVERLAP: int = int(os.getenv("CHUNK_OVERLAP", "200"))
 CHROMA_PERSIST_DIR: Path = Path(os.getenv("CHROMA_PERSIST_DIR", "chroma_db"))
-RAG_CACHE_DB_PATH: Path = Path(os.getenv("RAG_CACHE_DB_PATH", "rag_cache.db"))
 CHAT_CHECKPOINT_DB_PATH: Path = Path(os.getenv("CHAT_CHECKPOINT_DB_PATH", "chat_checkpoints.db"))
 AGENTIC_CHECKPOINT_DB_PATH: Path = Path(os.getenv("AGENTIC_CHECKPOINT_DB_PATH", "medha_checkpoints.db"))
 
-# MCP server authentication
-MEDHA_MCP_ACCESS_TOKEN: str | None = os.getenv("MEDHA_MCP_ACCESS_TOKEN")
-MEDHA_MCP_ISSUER_URL: str | None = os.getenv("MEDHA_MCP_ISSUER_URL")
-MEDHA_MCP_RESOURCE_URL: str | None = os.getenv("MEDHA_MCP_RESOURCE_URL")
-MEDHA_MCP_JWKS_URL: str | None = os.getenv("MEDHA_MCP_JWKS_URL")
-MEDHA_MCP_USER_ID_CLAIM: str = os.getenv("MEDHA_MCP_USER_ID_CLAIM", "medha_user_id")
-
-# Optional environment values reserved for integrations outside the current app.
-ADMIN_PASSWORD: str | None = os.getenv("ADMIN_PASSWORD")
-AZURE_CONTAINER_NAME: str | None = os.getenv("AZURE_CONTAINER_NAME")
-AZURE_STORAGE_CONNECTION_STRING: str | None = os.getenv("AZURE_STORAGE_CONNECTION_STRING")
-PINECONE_API_KEY: str | None = os.getenv("PINECONE_API_KEY")
-PINECONE_INDEX_NAME: str | None = os.getenv("PINECONE_INDEX_NAME")
+# Azure Redis cache
 REDIS_ACCESS_KEY: str | None = os.getenv("REDIS_ACCESS_KEY")
 REDIS_HOSTNAME: str | None = os.getenv("REDIS_HOSTNAME")
 REDIS_SSL: str | None = os.getenv("REDIS_SSL")
 TLS_PORT: str | None = os.getenv("TLS_PORT")
+REDIS_CACHE_PREFIX: str = os.getenv("REDIS_CACHE_PREFIX", "rag")
