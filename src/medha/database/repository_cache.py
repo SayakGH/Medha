@@ -1,18 +1,15 @@
 import time
 
 from uuid import uuid4
-from pathlib import Path
 
-from medha.database.disk_cache import DiskCache
+from medha.database.redis_cache import RedisCache
 
 
 class RepositoryCache:
 
-    def __init__(self, directory="data/repository_cache"):
+    def __init__(self):
 
-        self.cache = DiskCache(
-            db_path=Path(directory) / "cache.db"
-        )
+        self.cache = RedisCache(scope="repository")
 
         self.metadata_namespace = "repository:metadata"
 

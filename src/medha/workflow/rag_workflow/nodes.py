@@ -8,7 +8,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from medha.config import settings
-from medha.database.disk_cache import DiskCache
+from medha.database.redis_cache import RedisCache
 from medha.services.ingestion_service import get_vector_store
 from medha.services.llm_service import invoke_llm
 from medha.workflow.rag_workflow.hybrid_retrieval import hybrid_search
@@ -21,7 +21,7 @@ from medha.workflow.rag_workflow.state import RagChatState
 logger = logging.getLogger(__name__)
 
 # Cache configuration
-retrieval_cache = DiskCache()
+retrieval_cache = RedisCache()
 RETRIEVAL_CACHE_TTL = 24 * 60 * 60  # 24 hours
 
 def extract_text(content: object) -> str:
