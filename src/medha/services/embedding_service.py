@@ -2,7 +2,7 @@ from langchain_core.embeddings import Embeddings
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
 from medha.config import settings
-from medha.database.disk_cache import DiskCache
+from medha.database.redis_cache import RedisCache   
 
 
 class CustomEmbeddings(Embeddings):
@@ -17,8 +17,8 @@ class CachedEmbeddings(Embeddings):
     def __init__(self, model: Embeddings, model_name: str):
         self.model = model
         self.model_name = model_name
-        self.cache = DiskCache()
-
+        self.cache = RedisCache()
+        
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         # Document embeddings are not cached.
         return self.model.embed_documents(texts)
@@ -29,10 +29,10 @@ class CachedEmbeddings(Embeddings):
         cached = self.cache.get(namespace, text)
 
         if cached is not None:
-            print("Query embedding cache HIT")
+            print("Redis query embedding cache HIT")
             return cached
 
-        print("Query embedding cache MISS")
+        print("Redis query embedding cache MISS")
 
         embedding = self.model.embed_query(text)
 

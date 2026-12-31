@@ -10,8 +10,8 @@ import json
 import time
 from langchain_groq import ChatGroq
 from langchain_core.messages import AIMessage
-from medha.database.disk_cache import DiskCache
-retrieval_cache = DiskCache()
+from medha.database.redis_cache import RedisCache
+retrieval_cache = RedisCache()
 
 RETRIEVAL_CACHE_TTL = 24 * 60 * 60
 semantic_cache = SemanticCache(threshold=0.80)
@@ -143,8 +143,8 @@ def retrieve_node(state: RagChatState) -> dict:
 
     print("Retrieval cache MISS")
 
-    # 2. Semantic cache (only for likely self-contained questions)
-    query_embedding = None
+    embedding_model = get_embedding_model()
+    query_embedding = embedding_model.embed_query(query)
 
     namespace = (
         f"semantic_retrieval:"
@@ -154,6 +154,30 @@ def retrieve_node(state: RagChatState) -> dict:
         f"subtopic_{state.get('subtopic_id')}:"
         f"k4"
     )
+    semantic_result = semantic_cache.get(
+    namespace,
+    query_embedding,
+)
+
+    if semantic_result is not None:
+        print("Semantic cache HIT")
+
+        retrieval_cache.set(
+            "retrieval",
+            cache_data,
+            {
+                "context": semantic_result["context"],
+                "sources": semantic_result["sources"],
+                "timestamp": time.time(),
+            },
+        )
+
+        return {
+            "context": semantic_result["context"],
+            "sources": semantic_result["sources"],
+        }
+
+    print("Semantic cache MISS")
 
     # # 3. Existing ChromaDB retrieval
     if state.get("subtopic_id") is not None:
@@ -225,6 +249,13 @@ def retrieve_node(state: RagChatState) -> dict:
             "timestamp": time.time(),
         },
     )
+
+    semantic_cache.set(
+    namespace,
+    query,
+    query_embedding,
+    result,
+)
     return result
 
 

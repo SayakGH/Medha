@@ -1,28 +1,13 @@
 import json
 import math
-import sqlite3
-import time
 
-from medha.database.disk_cache import DiskCache
+from medha.database.redis_client import get_redis_client
 
 
 class SemanticCache:
-    def __init__(self, db_path="rag_cache.db", threshold=0.95):
-        self.cache = DiskCache(db_path)
-        self.db_path = self.cache.db_path
+    def __init__(self, threshold=0.80):
+        self.client = get_redis_client()
         self.threshold = threshold
-
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS semantic_cache (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    namespace TEXT NOT NULL,
-                    query TEXT NOT NULL,
-                    embedding TEXT NOT NULL,
-                    value TEXT NOT NULL,
-                    timestamp REAL NOT NULL
-                )
-            """)
 
     def cosine_similarity(self, a, b):
         if len(a) != len(b) or not a:
@@ -37,49 +22,46 @@ class SemanticCache:
 
         return dot / (norm_a * norm_b)
 
-    def get(self, namespace, embedding, ttl=86400):
+    def get(self, namespace, embedding):
+        key = f"semantic:{namespace}"
+
+        cached = self.client.get(key)
+
+        if cached is None:
+            return None
+
+        entries = json.loads(cached)
+
         best_score = self.threshold
         best_value = None
-        now = time.time()
 
-        with sqlite3.connect(self.db_path) as conn:
-            rows = conn.execute(
-                """
-                SELECT embedding, value, timestamp
-                FROM semantic_cache
-                WHERE namespace = ?
-                """,
-                (namespace,)
-            ).fetchall()
-
-        for stored_embedding, stored_value, timestamp in rows:
-            if now - timestamp > ttl:
-                continue
-
+        for entry in entries:
             similarity = self.cosine_similarity(
                 embedding,
-                json.loads(stored_embedding)
+                entry["embedding"]
             )
 
             if similarity >= best_score:
                 best_score = similarity
-                best_value = json.loads(stored_value)
+                best_value = entry["value"]
 
         return best_value
 
     def set(self, namespace, query, embedding, value):
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute(
-                """
-                INSERT INTO semantic_cache
-                (namespace, query, embedding, value, timestamp)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (
-                    namespace,
-                    query,
-                    json.dumps(embedding),
-                    json.dumps(value),
-                    time.time()
-                )
-            )
+        key = f"semantic:{namespace}"
+
+        cached = self.client.get(key)
+
+        entries = json.loads(cached) if cached else []
+
+        entries.append({
+            "query": query,
+            "embedding": embedding,
+            "value": value,
+        })
+
+        self.client.set(
+            key,
+            json.dumps(entries),
+            ex=86400,
+        )
