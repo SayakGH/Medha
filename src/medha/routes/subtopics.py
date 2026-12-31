@@ -65,9 +65,12 @@ def get_course_subtopics(
     current_user: User = Depends(get_current_user)
 ):
 
-    course = CourseRepository(db).course_by_id(course_id)
+    course = CourseRepository(db).course_by_id(
+        course_id
+    )
 
     if course is None:
+
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Course not found"
@@ -77,14 +80,15 @@ def get_course_subtopics(
         current_user.role != "admin"
         and not course.is_published
     ):
+
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Course not found"
         )
 
-    subtopics = SubtopicRepository(db).subtopics_for_course(course_id)
-
-    return subtopics
+    return SubtopicRepository(
+        db
+    ).cached_subtopics_for_course(course_id)
 
 @router.get(
     "/subtopics/{subtopic_id}",

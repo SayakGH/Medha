@@ -57,7 +57,9 @@ def get_courses(
     current_user: User = Depends(get_current_user)
 ):
 
-    return CourseRepository(db).courses(published_only=current_user.role != "admin")
+    return CourseRepository(db).cached_courses(
+        published_only=current_user.role != "admin"
+    )
 
 @router.get(
     "/{course_id}",
