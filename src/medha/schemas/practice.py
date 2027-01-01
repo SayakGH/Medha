@@ -50,9 +50,26 @@ class TopicMetric(BaseModel):
     classification: str
 
 
+
+
+class RevisionPlanItem(BaseModel):
+    subtopic_id: int
+    topic: str
+
+    baseline_accuracy: float | None
+    practice_accuracy: float | None
+    improvement_percentage_points: float | None
+
+    accuracy: float | None
+    status: str
+    recommendation: str
+
 class PracticeReport(BaseModel):
     session_id: str
     status: str
+
+    session_metrics_scope: str = "current_session"
+    revision_metrics_scope: str = "cumulative_course_practice"
 
     # Question allocation
     total_questions: int
@@ -70,3 +87,8 @@ class PracticeReport(BaseModel):
 
     # Subtopic performance
     topics: list[TopicMetric]
+
+    # Course-wide revision recommendations
+    revision_plan: list[RevisionPlanItem] = Field(
+        default_factory=list
+    )

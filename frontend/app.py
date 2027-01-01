@@ -1448,6 +1448,87 @@ def render_practice_report_view(
         )
 
 
+
+    # =====================================================
+    # PERSONALIZED COURSE REVISION PLAN
+    # =====================================================
+
+    st.divider()
+    st.markdown("### Personalized Course Revision Plan")
+
+    st.caption(
+        "Recommendations are based on your initial assessment "
+        "and cumulative adaptive practice performance. "
+        "They cover the entire course, not only this session."
+    )
+
+    revision_plan = report.get("revision_plan") or []
+
+    if not revision_plan:
+        st.info(
+            "Revision recommendations are currently unavailable."
+        )
+
+    else:
+        for index, item in enumerate(revision_plan, start=1):
+
+            with st.container(border=True):
+                st.markdown(
+                    f"#### {index}. {item.get('topic', 'Subtopic')}"
+                )
+
+                status = item.get("status", "Unknown")
+
+                if status == "Review Needed":
+                    st.error(status)
+                elif status == "Practice Recommended":
+                    st.warning(status)
+                elif status == "On Track":
+                    st.success(status)
+                else:
+                    st.info(status)
+
+                accuracy = item.get("accuracy")
+
+                st.write(
+                    "**Current Accuracy:** "
+                    + (
+                        f"{accuracy:.1f}%"
+                        if accuracy is not None
+                        else "No attempts"
+                    )
+                )
+
+                baseline_accuracy = item.get(
+                    "baseline_accuracy"
+                )
+
+                practice_accuracy = item.get(
+                    "practice_accuracy"
+                )
+
+                col_baseline, col_practice = st.columns(2)
+
+                col_baseline.metric(
+                    "Initial Assessment",
+                    _fmt_acc(baseline_accuracy),
+                )
+
+                col_practice.metric(
+                    "Cumulative Practice",
+                    _fmt_acc(practice_accuracy),
+                )
+
+                st.markdown("**Recommended Action:**")
+
+                st.write(
+                    item.get(
+                        "recommendation",
+                        "Continue practicing this subtopic."
+                    )
+                )
+
+
 def render_practice_tab(is_admin: bool) -> None:
     st.subheader("Adaptive Practice")
 
