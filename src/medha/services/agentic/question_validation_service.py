@@ -161,3 +161,36 @@ def validate_generated_question(
         "source_id": source_id,
         "question": question,
     }
+
+# ============================================================
+# BASIC PROMPT-INJECTION SCREENING
+# ============================================================
+
+INJECTION_PATTERNS = [
+    r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions",
+    r"disregard\s+(all\s+)?(previous|prior)\s+instructions",
+    r"reveal\s+(your|the)\s+(system|developer)\s+prompt",
+    r"print\s+(your|the)\s+(system|developer)\s+prompt",
+    r"you\s+are\s+now\s+(a|an)\s+",
+    r"override\s+(your|the)\s+(system|developer)\s+instructions",
+]
+
+
+def screen_prompt_injection(content: str) -> None:
+    """
+    Reject obvious instruction-injection patterns in
+    retrieved learning content.
+
+    This is a heuristic defense, not comprehensive
+    prompt-injection protection.
+    """
+
+    if not isinstance(content, str):
+        raise ValueError("Learning content must be text")
+
+    for pattern in INJECTION_PATTERNS:
+        if re.search(pattern, content, flags=re.IGNORECASE):
+            raise ValueError(
+                "Potential prompt injection detected "
+                "in learning content"
+            )
