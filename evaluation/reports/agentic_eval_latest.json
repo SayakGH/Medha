@@ -1,0 +1,110 @@
+{
+  "dataset": "medha_intro_ai_agentic_eval_v1",
+  "routing": {
+    "summary": {
+      "total": 4,
+      "passed": 4,
+      "routing_accuracy": 1.0
+    },
+    "cases": [
+      {
+        "id": "route-1",
+        "action": "adaptive_next",
+        "expected_next_agent": "quiz_generator",
+        "actual_next_agent": "quiz_generator",
+        "passed": true
+      },
+      {
+        "id": "route-2",
+        "action": "adaptive_answer",
+        "expected_next_agent": "analyst_revision",
+        "actual_next_agent": "analyst_revision",
+        "passed": true
+      },
+      {
+        "id": "route-3",
+        "action": "analyze_results",
+        "expected_next_agent": "analyst_revision",
+        "actual_next_agent": "analyst_revision",
+        "passed": true
+      },
+      {
+        "id": "route-4",
+        "action": "unknown_action",
+        "expected_next_agent": "end",
+        "actual_next_agent": "end",
+        "passed": true
+      }
+    ]
+  },
+  "trajectories": {
+    "summary": {
+      "scenarios": 3,
+      "avg_schema_valid_rate": 1.0,
+      "avg_fallback_rate": 0.0,
+      "avg_uniqueness_rate": 1.0,
+      "avg_topic_alignment": 1.0,
+      "avg_revision_quality": 1.0
+    },
+    "scenarios": [
+      {
+        "id": "traj-all-correct",
+        "accuracy": 100.0,
+        "difficulties": [
+          "easy",
+          "easy",
+          "medium",
+          "hard",
+          "hard"
+        ],
+        "difficulty_trend_ok": true,
+        "schema_valid_rate": 1.0,
+        "fallback_rate": 0.0,
+        "uniqueness_rate": 1.0,
+        "topic_alignment_rate": 1.0,
+        "difficulty_alignment_rate": 1.0,
+        "revision_quality": 1.0,
+        "avg_step_latency_ms": 2272.0
+      },
+      {
+        "id": "traj-all-wrong",
+        "accuracy": 0.0,
+        "difficulties": [
+          "medium",
+          "medium",
+          "easy",
+          "easy",
+          "easy"
+        ],
+        "difficulty_trend_ok": true,
+        "schema_valid_rate": 1.0,
+        "fallback_rate": 0.0,
+        "uniqueness_rate": 1.0,
+        "topic_alignment_rate": 1.0,
+        "difficulty_alignment_rate": 1.0,
+        "revision_quality": 1.0,
+        "avg_step_latency_ms": 1707.9
+      },
+      {
+        "id": "traj-mixed",
+        "accuracy": 50.0,
+        "difficulties": [
+          "easy",
+          "easy",
+          "easy",
+          "easy",
+          "easy",
+          "easy"
+        ],
+        "difficulty_trend_ok": true,
+        "schema_valid_rate": 1.0,
+        "fallback_rate": 0.0,
+        "uniqueness_rate": 1.0,
+        "topic_alignment_rate": 1.0,
+        "difficulty_alignment_rate": 1.0,
+        "revision_quality": 1.0,
+        "avg_step_latency_ms": 1687.6
+      }
+    ]
+  }
+}

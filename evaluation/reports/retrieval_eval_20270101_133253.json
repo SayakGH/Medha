@@ -1,0 +1,156 @@
+{
+  "dataset": "medha_intro_ai_rag_eval_v1",
+  "course_id": 1,
+  "k": 4,
+  "cases_evaluated": 2,
+  "retrieval_ablation": {
+    "summary": {
+      "semantic_only": {
+        "count": 2,
+        "avg_recall_at_k": 1.0,
+        "avg_precision_at_k": 0.25,
+        "avg_mrr": 1.0,
+        "avg_latency_ms": 838.0
+      },
+      "bm25_only": {
+        "count": 2,
+        "avg_recall_at_k": 1.0,
+        "avg_precision_at_k": 0.25,
+        "avg_mrr": 1.0,
+        "avg_latency_ms": 2.2
+      },
+      "hybrid_rrf": {
+        "count": 2,
+        "avg_recall_at_k": 1.0,
+        "avg_precision_at_k": 0.25,
+        "avg_mrr": 1.0,
+        "avg_latency_ms": 486.4
+      },
+      "hybrid_rrf_rerank": {
+        "count": 2,
+        "avg_recall_at_k": 1.0,
+        "avg_precision_at_k": 0.25,
+        "avg_mrr": 1.0,
+        "avg_latency_ms": 1532.9
+      }
+    },
+    "details": [
+      {
+        "case_id": "rag-f1",
+        "turn": 1,
+        "query": "What is artificial intelligence, and does it understand the world like a human?",
+        "expected_sources": [
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "modes": {
+          "semantic_only": {
+            "recall_at_k": 1.0,
+            "precision_at_k": 0.25,
+            "mrr": 1.0,
+            "latency_ms": 1192.0,
+            "retrieved": [
+              "01-ai-foundations-what-is-ai.pdf",
+              "01-ai-foundations-everyday-examples.pdf",
+              "02-machine-learning-how-models-learn.pdf",
+              "03-generative-ai-text-generation.pdf"
+            ]
+          },
+          "bm25_only": {
+            "recall_at_k": 1.0,
+            "precision_at_k": 0.25,
+            "mrr": 1.0,
+            "latency_ms": 2.2,
+            "retrieved": [
+              "01-ai-foundations-what-is-ai.pdf",
+              "01-ai-foundations-everyday-examples.pdf",
+              "03-generative-ai-text-generation.pdf",
+              "02-machine-learning-prediction-tasks.pdf"
+            ]
+          },
+          "hybrid_rrf": {
+            "recall_at_k": 1.0,
+            "precision_at_k": 0.25,
+            "mrr": 1.0,
+            "latency_ms": 484.1,
+            "retrieved": [
+              "01-ai-foundations-what-is-ai.pdf",
+              "01-ai-foundations-everyday-examples.pdf",
+              "03-generative-ai-text-generation.pdf",
+              "02-machine-learning-how-models-learn.pdf"
+            ]
+          },
+          "hybrid_rrf_rerank": {
+            "recall_at_k": 1.0,
+            "precision_at_k": 0.25,
+            "mrr": 1.0,
+            "latency_ms": 1559.5,
+            "retrieved": [
+              "01-ai-foundations-what-is-ai.pdf",
+              "03-generative-ai-text-generation.pdf",
+              "01-ai-foundations-everyday-examples.pdf",
+              "02-machine-learning-how-models-learn.pdf"
+            ]
+          }
+        }
+      },
+      {
+        "case_id": "rag-f2",
+        "turn": 1,
+        "query": "How does the input-process-output framing describe an image classifier?",
+        "expected_sources": [
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "modes": {
+          "semantic_only": {
+            "recall_at_k": 1.0,
+            "precision_at_k": 0.25,
+            "mrr": 1.0,
+            "latency_ms": 484.0,
+            "retrieved": [
+              "01-ai-foundations-what-is-ai.pdf",
+              "02-machine-learning-how-models-learn.pdf",
+              "02-machine-learning-prediction-tasks.pdf",
+              "01-ai-foundations-everyday-examples.pdf"
+            ]
+          },
+          "bm25_only": {
+            "recall_at_k": 1.0,
+            "precision_at_k": 0.25,
+            "mrr": 1.0,
+            "latency_ms": 2.2,
+            "retrieved": [
+              "01-ai-foundations-what-is-ai.pdf",
+              "02-machine-learning-how-models-learn.pdf",
+              "01-ai-foundations-everyday-examples.pdf",
+              "03-generative-ai-responsible-use.pdf"
+            ]
+          },
+          "hybrid_rrf": {
+            "recall_at_k": 1.0,
+            "precision_at_k": 0.25,
+            "mrr": 1.0,
+            "latency_ms": 488.7,
+            "retrieved": [
+              "01-ai-foundations-what-is-ai.pdf",
+              "02-machine-learning-how-models-learn.pdf",
+              "01-ai-foundations-everyday-examples.pdf",
+              "02-machine-learning-prediction-tasks.pdf"
+            ]
+          },
+          "hybrid_rrf_rerank": {
+            "recall_at_k": 1.0,
+            "precision_at_k": 0.25,
+            "mrr": 1.0,
+            "latency_ms": 1506.3,
+            "retrieved": [
+              "01-ai-foundations-what-is-ai.pdf",
+              "01-ai-foundations-everyday-examples.pdf",
+              "02-machine-learning-how-models-learn.pdf",
+              "02-machine-learning-prediction-tasks.pdf"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

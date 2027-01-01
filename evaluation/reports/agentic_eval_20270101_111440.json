@@ -1,0 +1,48 @@
+{
+  "dataset": "medha_intro_ai_agentic_eval_v1",
+  "routing": {
+    "summary": {
+      "total": 4,
+      "passed": 4,
+      "routing_accuracy": 1.0
+    },
+    "cases": [
+      {
+        "id": "route-1",
+        "action": "adaptive_next",
+        "expected_next_agent": "quiz_generator",
+        "actual_next_agent": "quiz_generator",
+        "expect_error": false,
+        "actual_error": false,
+        "passed": true
+      },
+      {
+        "id": "route-2",
+        "action": "adaptive_answer",
+        "expected_next_agent": "analyst_revision",
+        "actual_next_agent": "analyst_revision",
+        "expect_error": false,
+        "actual_error": false,
+        "passed": true
+      },
+      {
+        "id": "route-3",
+        "action": "analyze_results",
+        "expected_next_agent": "analyst_revision",
+        "actual_next_agent": "analyst_revision",
+        "expect_error": false,
+        "actual_error": false,
+        "passed": true
+      },
+      {
+        "id": "route-4",
+        "action": "unknown_action",
+        "expected_next_agent": "end",
+        "actual_next_agent": "end",
+        "expect_error": true,
+        "actual_error": true,
+        "passed": true
+      }
+    ]
+  }
+}

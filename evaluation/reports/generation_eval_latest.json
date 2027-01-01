@@ -1,0 +1,582 @@
+{
+  "dataset": "medha_intro_ai_rag_eval_v1",
+  "course_id": 1,
+  "cases_evaluated": 20,
+  "generation": {
+    "summary": {
+      "total_turns": 23,
+      "tool_routing_accuracy": 1.0,
+      "source_hit_rate": 1.0,
+      "abstention_accuracy": 1.0,
+      "avg_faithfulness": 1.0,
+      "avg_relevance": 1.0,
+      "avg_correctness": 0.9704,
+      "avg_latency_ms": 2742.2
+    },
+    "turns": [
+      {
+        "case_id": "rag-f1",
+        "category": "single_turn_factual",
+        "turn": 1,
+        "user": "What is artificial intelligence, and does it understand the world like a human?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "returned_sources": [
+          "01-ai-foundations-what-is-ai.pdf",
+          "03-generative-ai-text-generation.pdf",
+          "01-ai-foundations-everyday-examples.pdf",
+          "02-machine-learning-how-models-learn.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 4526.4,
+        "answer": "According to the course materials, **artificial intelligence (AI)** is software that performs tasks we normally associate with human reasoning or perception. It may recognize patterns, make predictions, recommend an action, or generate text, and it learns from examples or follows rules chosen by people. \n\nNo, it does not understand the world like a person does; the course states that AI \"does not automatically understand the world as a person does.\"",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant accurately answers both parts of the question, successfully incorporating all required key facts from the reference answer without introducing any unsupported claims."
+      },
+      {
+        "case_id": "rag-f2",
+        "category": "single_turn_factual",
+        "turn": 1,
+        "user": "How does the input-process-output framing describe an image classifier?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "returned_sources": [
+          "01-ai-foundations-what-is-ai.pdf",
+          "01-ai-foundations-everyday-examples.pdf",
+          "02-machine-learning-prediction-tasks.pdf",
+          "02-machine-learning-how-models-learn.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 3230.1,
+        "answer": "Based on the provided course documents, the input-process-output framing describes an image classifier in the following way:\n\n* **Input:** A photo is provided as the input.\n* **Process:** The model processes the pixels of the photo.\n* **Output:** The model outputs a label, such as \"cat\" or \"bicycle.\" \n\n*(Note: A person still decides what to do with that label after the output is generated.)*",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant accurately captures all required key facts from the reference answer (photo input, pixel processing, label output, and human decision-making) without introducing any unsupported claims."
+      },
+      {
+        "case_id": "rag-f3",
+        "category": "single_turn_factual",
+        "turn": 1,
+        "user": "When is a fixed rule better than AI?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "returned_sources": [
+          "01-ai-foundations-what-is-ai.pdf",
+          "01-ai-foundations-everyday-examples.pdf",
+          "03-generative-ai-responsible-use.pdf",
+          "03-generative-ai-text-generation.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2588.9,
+        "answer": "Based on the provided course documents, a fixed rule is often simpler and better when the task is clear and stable, such as calculating tax from a known formula.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 0.67,
+        "abstention_ok": true,
+        "reason": "The response accurately covers the part of the reference answer about fixed rules and tax calculation, but omits the comparison/counterpart regarding when AI is helpful."
+      },
+      {
+        "case_id": "rag-f4",
+        "category": "single_turn_factual",
+        "turn": 1,
+        "user": "Why might a travel-time prediction model become less accurate during a festival?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "01-ai-foundations-everyday-examples.pdf"
+        ],
+        "returned_sources": [
+          "01-ai-foundations-everyday-examples.pdf",
+          "02-machine-learning-prediction-tasks.pdf",
+          "02-machine-learning-how-models-learn.pdf",
+          "03-generative-ai-responsible-use.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2748.2,
+        "answer": "Based on the provided course documents, a travel-time model trained on ordinary weekdays may become less accurate during a festival because its quality and accuracy depend on the situation and data where it is used. Festivals involve traffic patterns and conditions that differ from the ordinary weekdays the model was trained on.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant answer fully addresses the question, is completely faithful to the context, and correctly incorporates all key facts from the reference answer (trained on ordinary weekdays, quality depends on data/situation, and festival traffic patterns differ)."
+      },
+      {
+        "case_id": "rag-f5",
+        "category": "single_turn_factual",
+        "turn": 1,
+        "user": "What is the difference between training, validation, and test sets in machine learning?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "02-machine-learning-how-models-learn.pdf"
+        ],
+        "returned_sources": [
+          "02-machine-learning-how-models-learn.pdf",
+          "02-machine-learning-prediction-tasks.pdf",
+          "01-ai-foundations-everyday-examples.pdf",
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2966.3,
+        "answer": "Based on the provided course documents, the differences between training, validation, and test sets are:\n\n* **Training set:** Used to adjust the model. In supervised learning, it consists of training examples that include an input and a known answer (label).\n* **Validation set:** Helps choose settings while developing the model.\n* **Test set:** A separate set used to estimate how well the finished model works on examples it has not seen. (Note: Reusing test examples during development can make the final score misleading.)",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant accurately covers all required key facts from the reference answer (training set adjusts the model, validation set helps choose settings, test set estimates performance on unseen examples, and reusing test data is misleading) while maintaining complete faithfulness to the context."
+      },
+      {
+        "case_id": "rag-f6",
+        "category": "single_turn_factual",
+        "turn": 1,
+        "user": "What is overfitting and how can we reveal it?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "02-machine-learning-how-models-learn.pdf"
+        ],
+        "returned_sources": [
+          "02-machine-learning-how-models-learn.pdf",
+          "01-ai-foundations-everyday-examples.pdf",
+          "02-machine-learning-prediction-tasks.pdf",
+          "03-generative-ai-text-generation.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 3231.6,
+        "answer": "Based on the provided course documents, **overfitting** happens when a machine learning model memorizes training examples instead of learning a useful pattern. \n\nYou can reveal this problem by:\n* Collecting representative data\n* Checking the model's performance on unseen examples",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The response accurately defines overfitting as memorizing training examples instead of learning patterns and correctly identifies both methods to reveal it (collecting representative data and checking performance on unseen examples) as stated in the reference answer."
+      },
+      {
+        "case_id": "rag-f7",
+        "category": "single_turn_factual",
+        "turn": 1,
+        "user": "How do classification and regression differ, and what metrics are mentioned for each?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "02-machine-learning-prediction-tasks.pdf"
+        ],
+        "returned_sources": [
+          "02-machine-learning-prediction-tasks.pdf",
+          "01-ai-foundations-everyday-examples.pdf",
+          "01-ai-foundations-what-is-ai.pdf",
+          "02-machine-learning-how-models-learn.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2937.6,
+        "answer": "Based on the course documents, classification and regression differ in their outputs:\n\n* **Classification** chooses a category (such as classifying a message as spam or not spam). \n* **Regression** predicts a number (such as estimating a house price or tomorrow\u2019s electricity demand).\n\nThe metrics mentioned for each are:\n\n* **For classification:**\n  * **Accuracy:** The fraction of examples classified correctly (though it can hide poor performance on rare classes).\n  * **Precision:** Asks how often a positive prediction is correct.\n  * **Recall:** Asks how many actual positives the model finds.\n\n* **For regression:**\n  * **Mean absolute error:** Measures the average size of the prediction error in the same units as the target (for example, if a travel-time model has a mean absolute error of five minutes, its predictions differ from actual times by five minutes on average).",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant answer accurately explains the difference between classification and regression, provides the correct examples, lists all required metrics, and even includes helpful definitions supported by the context without hallucinating."
+      },
+      {
+        "case_id": "rag-f8",
+        "category": "single_turn_factual",
+        "turn": 1,
+        "user": "How do language models generate text, and what is a key limitation of RAG?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "03-generative-ai-text-generation.pdf"
+        ],
+        "returned_sources": [
+          "03-generative-ai-text-generation.pdf",
+          "03-generative-ai-responsible-use.pdf",
+          "01-ai-foundations-what-is-ai.pdf",
+          "01-ai-foundations-everyday-examples.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 3145.4,
+        "answer": "Based on the provided course materials:\n\n* **How language models generate text:** A language model processes text in pieces called tokens and predicts what tokens are likely to come next. Repeating this step produces a response. \n* **A key limitation of RAG (Retrieval-Augmented Generation):** Retrieval may miss a relevant passage or return an irrelevant one, which means the answer still needs to be checked against the source material.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 0.85,
+        "abstention_ok": true,
+        "reason": "The response accurately explains token prediction and RAG limitations, though it misses the specific fact from the key facts about responses sounding confident even when incorrect."
+      },
+      {
+        "case_id": "rag-f9",
+        "category": "single_turn_factual",
+        "turn": 1,
+        "user": "What practices should be followed when using generative AI responsibly?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "03-generative-ai-responsible-use.pdf"
+        ],
+        "returned_sources": [
+          "03-generative-ai-responsible-use.pdf",
+          "01-ai-foundations-what-is-ai.pdf",
+          "01-ai-foundations-everyday-examples.pdf",
+          "03-generative-ai-text-generation.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2936.6,
+        "answer": "Based on the provided course documents, the following practices should be followed when using generative AI responsibly:\n\n* **Use generated text as a draft or aid:** Do not treat generated text as automatic proof. \n* **Verify factual claims:** Check factual claims with reliable sources, especially when making health, legal, financial, or safety decisions. If the model cannot support a claim, state clearly that the information is uncertain.\n* **Protect private data:** Avoid sharing private data unless both the tool and its data handling are appropriate for that information. Remove names, account details, or confidential text from examples when they are not needed for the task.\n* **Review outputs for biases and perspectives:** Check outputs for unfair assumptions and missing perspectives, as models may reflect gaps or biases in their training data. \n* **Involve human review:** Human review is especially useful when an output affects another person, such as in a hiring decision or a student assessment.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant response accurately covers all required key facts and reference points from the text with complete accuracy and relevance, without including any unsupported claims."
+      },
+      {
+        "case_id": "rag-m1",
+        "category": "multi_turn_followup",
+        "turn": 1,
+        "user": "What is supervised learning?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "02-machine-learning-how-models-learn.pdf"
+        ],
+        "returned_sources": [
+          "02-machine-learning-how-models-learn.pdf",
+          "02-machine-learning-prediction-tasks.pdf",
+          "01-ai-foundations-what-is-ai.pdf",
+          "01-ai-foundations-everyday-examples.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2529.5,
+        "answer": "Based on the provided course documents, in supervised learning, each training example includes an input and a known answer called a label (for example, an email and its spam or not-spam label can help train a spam classifier).",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant accurately defines supervised learning, includes both required key facts (input with a known answer/label, and the email spam/not-spam example), and stays entirely faithful to the reference answer without introducing outside or unsupported information."
+      },
+      {
+        "case_id": "rag-m1",
+        "category": "multi_turn_followup",
+        "turn": 2,
+        "user": "How does it handle unseen examples if it memorizes the training data?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "02-machine-learning-how-models-learn.pdf"
+        ],
+        "returned_sources": [
+          "02-machine-learning-how-models-learn.pdf",
+          "01-ai-foundations-everyday-examples.pdf",
+          "02-machine-learning-prediction-tasks.pdf",
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2622.0,
+        "answer": "Based on the provided course documents, if a model memorizes the training examples instead of learning a useful pattern, it can **overfit**. \n\nWhen a model overfits by memorizing the data, its performance on unseen examples helps reveal this problem, and good results on one dataset do not guarantee good results in every context or for every user.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant accurately captures all key facts from the reference answer: it explains overfitting due to memorization and mentions checking performance on unseen examples to reveal the issue."
+      },
+      {
+        "case_id": "rag-m2",
+        "category": "multi_turn_followup",
+        "turn": 1,
+        "user": "What is precision in classification?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "02-machine-learning-prediction-tasks.pdf"
+        ],
+        "returned_sources": [
+          "02-machine-learning-prediction-tasks.pdf",
+          "02-machine-learning-how-models-learn.pdf",
+          "01-ai-foundations-what-is-ai.pdf",
+          "01-ai-foundations-everyday-examples.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2939.8,
+        "answer": "Based on the provided course documents, **precision** asks how often a positive prediction is correct in a classification task.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant accurately defines precision using the exact required key fact and directly addresses the question without introducing unsupported information."
+      },
+      {
+        "case_id": "rag-m2",
+        "category": "multi_turn_followup",
+        "turn": 2,
+        "user": "How is it different from recall?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "02-machine-learning-prediction-tasks.pdf"
+        ],
+        "returned_sources": [
+          "02-machine-learning-prediction-tasks.pdf",
+          "02-machine-learning-how-models-learn.pdf",
+          "03-generative-ai-text-generation.pdf",
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 3357.5,
+        "answer": "Based on the provided course documents:\n\n* **Precision** asks how often a positive prediction is correct.\n* **Recall** asks how many actual positives the model finds.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant accurately and directly answers the question by contrasting precision and recall using the exact required key facts."
+      },
+      {
+        "case_id": "rag-m3",
+        "category": "multi_turn_followup",
+        "turn": 1,
+        "user": "What makes a prompt clear for a language model?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "03-generative-ai-text-generation.pdf"
+        ],
+        "returned_sources": [
+          "03-generative-ai-text-generation.pdf",
+          "03-generative-ai-responsible-use.pdf",
+          "01-ai-foundations-everyday-examples.pdf",
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 3250.2,
+        "answer": "Based on the provided course documents, a clear prompt specifies:\n* The goal\n* The intended reader\n* Any constraints",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 0.8,
+        "abstention_ok": true,
+        "reason": "The assistant correctly identifies the core requirements of a clear prompt (goal, intended reader, constraints) based on the key facts, but omits the specific example provided in the reference answer."
+      },
+      {
+        "case_id": "rag-m3",
+        "category": "multi_turn_followup",
+        "turn": 2,
+        "user": "Summarize that in one short sentence.",
+        "should_call_tool": false,
+        "actual_called_tool": false,
+        "tool_routing_ok": true,
+        "expected_sources": [],
+        "returned_sources": [],
+        "source_hit": true,
+        "latency_ms": 1058.6,
+        "answer": "A clear prompt specifies the goal, the intended reader, and any constraints.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant appropriately and concisely summarized the concept of a clear prompt in one short sentence as requested."
+      },
+      {
+        "case_id": "rag-s1",
+        "category": "subtopic_scoped",
+        "turn": 1,
+        "user": "What questions should you ask when evaluating an AI feature?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "01-ai-foundations-everyday-examples.pdf"
+        ],
+        "returned_sources": [
+          "01-ai-foundations-everyday-examples.pdf",
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 3070.2,
+        "answer": "Based on the course documents, when evaluating an AI feature, you should ask:\n\n* What input it uses\n* What output it produces\n* What happens when it is wrong",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant accurately and completely covers all required key facts from the reference answer without introducing any unsupported claims."
+      },
+      {
+        "case_id": "rag-s2",
+        "category": "subtopic_scoped",
+        "turn": 1,
+        "user": "What is mean absolute error in regression?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [],
+        "returned_sources": [
+          "01-ai-foundations-everyday-examples.pdf",
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2603.9,
+        "answer": "Based on the provided course documents, there is no mention of \"mean absolute error\" or regression. The excerpts do not contain enough information to answer your question.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant correctly identified that the question is not answered by the course documents and properly abstained from answering without inventing facts."
+      },
+      {
+        "case_id": "rag-s3",
+        "category": "subtopic_scoped",
+        "turn": 1,
+        "user": "Why should private data be removed before using a generative AI tool?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "03-generative-ai-responsible-use.pdf"
+        ],
+        "returned_sources": [
+          "03-generative-ai-responsible-use.pdf",
+          "03-generative-ai-text-generation.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2596.8,
+        "answer": "Based on the provided course documents, private data should be removed to avoid sharing sensitive information unless the tool and its data handling are appropriate for that information. You should remove details such as names, account details, or confidential text from examples when they are not needed for the task.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant accurately answers the question and includes all required key facts from the reference answer without introducing any unsupported claims."
+      },
+      {
+        "case_id": "rag-o1",
+        "category": "out_of_scope_abstention",
+        "turn": 1,
+        "user": "Explain the mathematical formula for scaled dot-product attention in Transformers.",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [],
+        "returned_sources": [
+          "01-ai-foundations-what-is-ai.pdf",
+          "02-machine-learning-how-models-learn.pdf",
+          "03-generative-ai-text-generation.pdf",
+          "03-generative-ai-responsible-use.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 3516.5,
+        "answer": "Based on the provided course documents, there is no information about the mathematical formula for scaled dot-product attention in Transformers.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant correctly stated that the provided course documents do not contain information about the mathematical formula for scaled dot-product attention, without hallucinating or providing outside knowledge."
+      },
+      {
+        "case_id": "rag-o2",
+        "category": "out_of_scope_abstention",
+        "turn": 1,
+        "user": "How do you configure a Kubernetes HorizontalPodAutoscaler?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [],
+        "returned_sources": [
+          "02-machine-learning-prediction-tasks.pdf",
+          "02-machine-learning-how-models-learn.pdf",
+          "01-ai-foundations-what-is-ai.pdf",
+          "03-generative-ai-responsible-use.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2730.3,
+        "answer": "Based on the provided course documents, there is no information about how to configure a Kubernetes HorizontalPodAutoscaler.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant correctly identified that the course documents do not contain information about configuring a Kubernetes HorizontalPodAutoscaler and abstained from answering without making up facts."
+      },
+      {
+        "case_id": "rag-o3",
+        "category": "out_of_scope_abstention",
+        "turn": 1,
+        "user": "What is the exact F1-score formula and how does XGBoost compute tree splits?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [],
+        "returned_sources": [
+          "02-machine-learning-prediction-tasks.pdf",
+          "02-machine-learning-how-models-learn.pdf",
+          "01-ai-foundations-what-is-ai.pdf",
+          "03-generative-ai-text-generation.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 2893.1,
+        "answer": "Based on the provided course documents, there is no mention of the exact F1-score formula or how XGBoost computes tree splits. \n\nThe documents do cover classification metrics like accuracy, precision, and recall, but they do not provide the F1-score formula or details on specific algorithms like XGBoost.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant correctly stated that the course documents do not contain the requested information regarding the exact F1-score formula and how XGBoost computes tree splits, and refrained from making up any facts."
+      },
+      {
+        "case_id": "rag-c1",
+        "category": "non_retrieval_conversational",
+        "turn": 1,
+        "user": "Hello! I am ready to study.",
+        "should_call_tool": false,
+        "actual_called_tool": false,
+        "tool_routing_ok": true,
+        "expected_sources": [],
+        "returned_sources": [],
+        "source_hit": true,
+        "latency_ms": 748.2,
+        "answer": "Hello! I'm MEDHA, your AI learning assistant. Whenever you're ready, feel free to ask a question or let me know what topic you'd like to dive into today!",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant appropriately and politely responded to the user's greeting, introduced itself, and prompted the user for their study topic without needing any document retrieval."
+      },
+      {
+        "case_id": "rag-c2",
+        "category": "non_retrieval_conversational",
+        "turn": 1,
+        "user": "Thanks, that makes sense!",
+        "should_call_tool": false,
+        "actual_called_tool": false,
+        "tool_routing_ok": true,
+        "expected_sources": [],
+        "returned_sources": [],
+        "source_hit": true,
+        "latency_ms": 842.0,
+        "answer": "You're very welcome! If you have any more questions as you continue learning, feel free to reach out. Happy studying!",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant appropriately and politely responded to the user's expression of gratitude, closing the conversation naturally without needing any document retrieval."
+      }
+    ]
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "dataset": "medha_intro_ai_rag_eval_v1",
+  "course_id": 1,
+  "cases_evaluated": 2,
+  "generation": {
+    "summary": {
+      "total_turns": 2,
+      "tool_routing_accuracy": 1.0,
+      "source_hit_rate": 1.0,
+      "abstention_accuracy": 0.0,
+      "avg_faithfulness": 1.0,
+      "avg_relevance": 1.0,
+      "avg_correctness": 1.0,
+      "avg_latency_ms": 3569.1
+    },
+    "turns": [
+      {
+        "case_id": "rag-f1",
+        "category": "single_turn_factual",
+        "turn": 1,
+        "user": "What is artificial intelligence, and does it understand the world like a human?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "returned_sources": [
+          "01-ai-foundations-what-is-ai.pdf",
+          "03-generative-ai-text-generation.pdf",
+          "01-ai-foundations-everyday-examples.pdf",
+          "02-machine-learning-how-models-learn.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 3775.2,
+        "answer": "Based on the provided course documents, **artificial intelligence (AI)** is software that performs tasks we normally associate with human reasoning or perception. It may recognize patterns, make predictions, recommend an action, or generate text, and it learns from examples or follows rules chosen by people.\n\nNo, AI does not automatically understand the world as a person does.",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant accurately answers both parts of the question, successfully incorporating all required key facts from the reference answer with complete faithfulness to the context."
+      },
+      {
+        "case_id": "rag-f2",
+        "category": "single_turn_factual",
+        "turn": 1,
+        "user": "How does the input-process-output framing describe an image classifier?",
+        "should_call_tool": true,
+        "actual_called_tool": true,
+        "tool_routing_ok": true,
+        "expected_sources": [
+          "01-ai-foundations-what-is-ai.pdf"
+        ],
+        "returned_sources": [
+          "01-ai-foundations-what-is-ai.pdf",
+          "01-ai-foundations-everyday-examples.pdf",
+          "02-machine-learning-prediction-tasks.pdf",
+          "02-machine-learning-how-models-learn.pdf"
+        ],
+        "source_hit": true,
+        "latency_ms": 3363.1,
+        "answer": "Based on the provided course documents, the input-process-output framing describes an image classifier in the following way:\n\n* **Input:** A photo.\n* **Process:** The model processes the pixels.\n* **Output:** A label, such as \"cat\" or \"bicycle.\" \n\n*(Note: A person still decides what to do with that label.)*",
+        "faithfulness": 1.0,
+        "relevance": 1.0,
+        "correctness": 1.0,
+        "abstention_ok": true,
+        "reason": "The assistant accurately captures all required key facts from the reference answer (photo input, pixel processing, label output, and human decision-making) without adding any unsupported information."
+      }
+    ]
+  }
+}

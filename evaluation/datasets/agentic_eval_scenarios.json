@@ -1,0 +1,80 @@
+{
+  "dataset_name": "medha_intro_ai_agentic_eval_v1",
+  "course_title": "Introduction to AI",
+  "routing_cases": [
+    {
+      "id": "route-1",
+      "description": "adaptive_next routes to quiz_generator",
+      "action": "adaptive_next",
+      "expected_next_agent": "quiz_generator",
+      "expect_error": false
+    },
+    {
+      "id": "route-2",
+      "description": "adaptive_answer routes to analyst_revision and ends without generating next question",
+      "action": "adaptive_answer",
+      "expected_next_agent": "analyst_revision",
+      "expect_error": false
+    },
+    {
+      "id": "route-3",
+      "description": "analyze_results routes to analyst_revision",
+      "action": "analyze_results",
+      "expected_next_agent": "analyst_revision",
+      "expect_error": false
+    },
+    {
+      "id": "route-4",
+      "description": "unsupported action returns error and ends",
+      "action": "unknown_action",
+      "expected_next_agent": "end",
+      "expect_error": true
+    }
+  ],
+  "trajectory_scenarios": [
+    {
+      "id": "traj-all-correct",
+      "description": "Learner answers 5 consecutive questions correctly; difficulty should increase and accuracy reach 100%",
+      "selected_subtopics": ["AI Foundations", "Machine Learning Basics"],
+      "initial_difficulty": "easy",
+      "answer_strategy": "always_correct",
+      "num_questions": 5,
+      "expectations": {
+        "expected_min_accuracy": 100.0,
+        "expected_difficulty_trend": "non_decreasing_or_up",
+        "max_fallback_rate": 0.2,
+        "require_unique_questions": true,
+        "require_valid_mcq_schema": true
+      }
+    },
+    {
+      "id": "traj-all-wrong",
+      "description": "Learner answers 5 consecutive questions incorrectly; difficulty should stay easy or step down and weak topics should be flagged",
+      "selected_subtopics": ["Machine Learning Basics", "Generative AI Basics"],
+      "initial_difficulty": "medium",
+      "answer_strategy": "always_wrong",
+      "num_questions": 5,
+      "expectations": {
+        "expected_max_accuracy": 0.0,
+        "expected_difficulty_trend": "non_increasing_or_down",
+        "max_fallback_rate": 0.2,
+        "require_unique_questions": true,
+        "require_valid_mcq_schema": true
+      }
+    },
+    {
+      "id": "traj-mixed",
+      "description": "Learner alternates correct and wrong answers over 6 questions across all 3 subtopics",
+      "selected_subtopics": ["AI Foundations", "Machine Learning Basics", "Generative AI Basics"],
+      "initial_difficulty": "easy",
+      "answer_strategy": "alternating_correct_wrong",
+      "num_questions": 6,
+      "expectations": {
+        "expected_accuracy_range": [40.0, 60.0],
+        "max_fallback_rate": 0.2,
+        "require_unique_questions": true,
+        "require_valid_mcq_schema": true
+      }
+    }
+  ]
+}
