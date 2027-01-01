@@ -55,7 +55,7 @@ def render_topic_metrics(topics: list[dict[str, Any]], subtopic_map: dict[int, d
         sid = item["subtopic_id"]
         title = subtopic_map.get(sid, {}).get("title", f"Subtopic #{sid}")
         delta = item.get("improvement_percentage_points")
-        delta_str = f"{delta:+.1f}%" if delta is not None else "N/A"
+        delta_str = f"{delta:+.1f} pp" if delta is not None else "N/A"
         badge = status_badge(item["classification"], classification_tone(item["classification"]))
         practice_acc = item.get("practice_accuracy")
 
