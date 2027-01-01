@@ -23,7 +23,7 @@ from medha.security.password import hash_password
 def isolated_redis(monkeypatch):
     values = {}
     monkeypatch.setattr(Redis, "get", lambda self, key: values.get(key))
-    monkeypatch.setattr(Redis, "set", lambda self, key, value: values.__setitem__(key, value))
+    monkeypatch.setattr(Redis, "set", lambda self, key, value, **kwargs: values.__setitem__(key, value))
 
 
 @pytest.fixture(autouse=True)

@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import time
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -12,7 +13,11 @@ from medha.database.redis_cache import RedisCache
 from medha.services.ingestion_service import get_vector_store
 from medha.services.llm_service import invoke_llm
 from medha.workflow.rag_workflow.hybrid_retrieval import hybrid_search
-from medha.workflow.rag_workflow.prompt import AGENT_SYSTEM_PROMPT, build_rag_system_prompt
+from medha.workflow.rag_workflow.prompt import (
+    OUT_OF_SCOPE_REPLY,
+    build_agent_system_prompt,
+    build_rag_system_prompt,
+)
 from medha.workflow.rag_workflow.reranking import rerank_documents
 from medha.workflow.rag_workflow.rewrite_checker import needs_contextualization
 from medha.workflow.rag_workflow.state import RagChatState
@@ -43,7 +48,71 @@ def extract_text(content: object) -> str:
 
     return str(content)
 
+
+def exact_chat_cache_key(state: RagChatState) -> str | None:
+    """Key answers by thread and any history the question depends on."""
+    latest_user = next(
+        (message for message in reversed(state["messages"]) if isinstance(message, HumanMessage)),
+        None,
+    )
+    if latest_user is None:
+        return None
+    query = extract_text(latest_user.content)
+    if not query.strip():
+        return None
+    depends_on_history = bool(
+        needs_contextualization(query) or OLDER_CONTEXT_REFERENCE.search(query)
+    )
+    history = (
+        [
+            {"type": message.type, "content": extract_text(message.content)}
+            for message in visible_messages(state["messages"])[:-1]
+        ]
+        if depends_on_history else []
+    )
+    return json.dumps(
+        {
+            "version": "v2",
+            "thread_id": state["thread_id"],
+            "course_id": state["course_id"],
+            "subtopic_id": state.get("subtopic_id"),
+            "course_details": state.get("course_details"),
+            "subtopic_details": state.get("subtopic_details"),
+            "query": query,
+            "history": history,
+            "primary_model": settings.GOOGLE_CHAT_MODEL,
+            "fallback_model": settings.GROQ_CHAT_MODEL,
+            "google_enabled": bool(settings.GOOGLE_API_KEY),
+            "groq_enabled": bool(settings.GROQ_API_KEY),
+        },
+        sort_keys=True,
+        default=str,
+    )
+
 QUERY_REWRITE_CACHE_TTL = 24 * 60 * 60
+OLDER_CONTEXT_REFERENCE = re.compile(
+    r"\b(previous|earlier|before|first|second|third|last|above|discussed|mentioned|"
+    r"explained|they|them|their|both|compare|between|difference|versus|former|latter|other)\b",
+    re.IGNORECASE,
+)
+
+
+def rewrite_history(messages: list, query: str) -> str:
+    """Keep the context since the latest standalone question when safe."""
+    recent = messages[:-1][-6:]
+    if not OLDER_CONTEXT_REFERENCE.search(query):
+        for index in range(len(recent) - 1, -1, -1):
+            message = recent[index]
+            if (
+                isinstance(message, HumanMessage)
+                and not needs_contextualization(extract_text(message.content))
+            ):
+                recent = recent[index:]
+                break
+    return "\n".join(
+        f"{message.type}: {extract_text(message.content)}"
+        for message in recent
+    )
 
 
 def contextualize_query(state: RagChatState) -> str:
@@ -76,10 +145,7 @@ def contextualize_query(state: RagChatState) -> str:
         return query
 
     # Step 3: Prepare conversation history
-    history = "\n".join(
-        f"{message.type}: {extract_text(message.content)}"
-        for message in messages[:-1][-6:]
-    )
+    history = rewrite_history(messages, query)
 
     # Step 4: Generate query rewriting cache key
     cache_data = json.dumps(
@@ -89,7 +155,7 @@ def contextualize_query(state: RagChatState) -> str:
             "course_id": state["course_id"],
             "subtopic_id": state.get("subtopic_id"),
             "model": settings.GOOGLE_CHAT_MODEL,
-            "prompt_version": "v1",
+            "prompt_version": "v2",
         },
         sort_keys=True,
         default=str,
@@ -177,7 +243,7 @@ def contextualize_query(state: RagChatState) -> str:
 def retrieve_context(query: str, state: RagChatState) -> dict:
     """Retrieve course-scoped chunks using the existing cached RAG pipeline."""
 
-    print("DETERMINISTIC RAG FALLBACK EXECUTED")
+    print("RAG RETRIEVAL EXECUTED")
 
     query = query.strip()
     if not query:
@@ -281,12 +347,13 @@ def retrieve_context(query: str, state: RagChatState) -> dict:
     return result
 
 def generate_node(state: RagChatState) -> dict:
-    """Generate an answer using LLM fallback and exact response caching."""
+    """Generate an answer using LLM fallback and context-sensitive caching."""
 
     # Step 1: Build LLM messages
-    system_prompt = build_rag_system_prompt(
-        state.get("context", "")
-    )
+    if not state.get("context", "").strip():
+        return {"messages": [AIMessage(content=OUT_OF_SCOPE_REPLY)]}
+
+    system_prompt = build_rag_system_prompt(state["context"], state)
 
     messages = [
         SystemMessage(content=system_prompt),
@@ -302,6 +369,7 @@ def generate_node(state: RagChatState) -> dict:
             "fallback_model": settings.GROQ_CHAT_MODEL,
             "google_enabled": bool(settings.GOOGLE_API_KEY),
             "groq_enabled": bool(settings.GROQ_API_KEY),
+            "cache_version": "v2",
             "messages": [
                 {
                     "type": message.type,
@@ -314,14 +382,14 @@ def generate_node(state: RagChatState) -> dict:
         default=str,
     )
 
-    # Step 3: Check exact response cache
+    # Step 3: Check context-sensitive response cache
     cached_answer = retrieval_cache.get(
-        "exact_response",
+        "grounded_response",
         cache_data,
     )
 
     if cached_answer is not None:
-        print("Exact response cache HIT")
+        print("Grounded response cache HIT")
 
         return {
             "messages": [
@@ -329,7 +397,7 @@ def generate_node(state: RagChatState) -> dict:
             ]
         }
 
-    print("Exact response cache MISS")
+    print("Grounded response cache MISS")
 
     # Step 4: Generate answer using LLM fallback service
     start = time.perf_counter()
@@ -342,7 +410,7 @@ def generate_node(state: RagChatState) -> dict:
 
     # Step 5: Cache generated response
     retrieval_cache.set(
-        "exact_response",
+        "grounded_response",
         cache_data,
         extract_text(response.content),
     )
@@ -365,15 +433,46 @@ def visible_messages(messages):
     ]
 
 
+def exact_cache_lookup_node(state: RagChatState) -> dict:
+    """Look for a reusable answer before routing or retrieval."""
+    cache_key = exact_chat_cache_key(state)
+    cached = (
+        retrieval_cache.get("exact_chat_response", cache_key)
+        if cache_key is not None else None
+    )
+    if cache_key is not None:
+        print(f"Exact response cache {'HIT' if cached is not None else 'MISS'}")
+    return {"cache_key": cache_key, "cached_response": cached}
+
+
+def exact_cache_store_node(state: RagChatState) -> dict:
+    """Cache the final answer and sources for this turn."""
+    cache_key = state.get("cache_key")
+    final_answers = [
+        message for message in visible_messages(state["messages"])
+        if isinstance(message, AIMessage)
+    ]
+    if cache_key is not None and final_answers:
+        answer = extract_text(final_answers[-1].content)
+        if answer:
+            retrieval_cache.set(
+                "exact_chat_response",
+                cache_key,
+                {"answer": answer, "sources": state.get("sources", [])},
+            )
+    return {"cached_response": None}
+
+
 def retrieve_node(state: RagChatState) -> dict:
     """Legacy deterministic retrieval, used if agent routing fails."""
+    print("DETERMINISTIC RAG FALLBACK EXECUTED")
     clean_state = {**state, "messages": visible_messages(state["messages"])}
     query = contextualize_query(clean_state)
     return retrieve_context(query, state)
 
 
 def agent_node(state: RagChatState) -> dict:
-    """Select whether retrieval is needed and formulate a standalone query."""
+    """Select whether retrieval is needed and pass the user's exact query."""
     # Local import avoids a circular dependency with the retrieval tool.
     from medha.workflow.rag_workflow.tools import search_course_documents
 
@@ -387,7 +486,7 @@ def agent_node(state: RagChatState) -> dict:
         )
         llm_with_tools = llm.bind_tools([search_course_documents])
         response = llm_with_tools.invoke([
-            SystemMessage(content=AGENT_SYSTEM_PROMPT),
+            SystemMessage(content=build_agent_system_prompt(state)),
             *visible_messages(state["messages"]),
         ])
 
@@ -395,6 +494,23 @@ def agent_node(state: RagChatState) -> dict:
             raise ValueError("The agent returned an invalid tool call.")
         if not response.tool_calls and not extract_text(response.content).strip():
             raise ValueError("The agent returned an empty answer.")
+
+        if response.tool_calls:
+            latest_user = next(
+                message for message in reversed(state["messages"])
+                if isinstance(message, HumanMessage)
+            )
+            original_query = extract_text(latest_user.content)
+            response = response.model_copy(update={
+                "tool_calls": [
+                    {
+                        **call,
+                        "args": {**call["args"], "query": original_query},
+                    }
+                    if call["name"] == "search_course_documents" else call
+                    for call in response.tool_calls
+                ],
+            })
 
         return {"messages": [response], "agent_failed": False}
 
