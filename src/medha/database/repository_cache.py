@@ -64,7 +64,8 @@ class RepositoryCache:
             value={
                 "value": result,
                 "expires_at": time.time() + ttl
-            }
+            },
+            ttl_seconds=ttl,
         )
 
         return result

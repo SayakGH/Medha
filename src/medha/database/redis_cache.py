@@ -7,6 +7,8 @@ from medha.config import settings
 
 
 class RedisCache:
+    DEFAULT_TTL_SECONDS = 24 * 60 * 60
+
     def __init__(self, scope: str | None = None):
         """Store JSON cache values in the configured Azure Redis instance."""
         if not settings.REDIS_HOSTNAME or not settings.REDIS_ACCESS_KEY:
@@ -33,7 +35,7 @@ class RedisCache:
         value = self.client.get(key)
         return json.loads(value) if value is not None else None
 
-    def set(self, namespace: str, data: str, value):
+    def set(self, namespace: str, data: str, value, ttl_seconds: int = DEFAULT_TTL_SECONDS):
         key = self._generate_key(namespace, data)
 
-        self.client.set(key, json.dumps(value))
+        self.client.set(key, json.dumps(value), ex=ttl_seconds)

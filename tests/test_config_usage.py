@@ -6,6 +6,7 @@ from medha.security.tokens import create_access_token, verify_access_token
 def test_cache_uses_azure_redis_settings_and_scoped_keys(monkeypatch):
     connection = {}
     values = {}
+    expiries = {}
 
     class FakeRedis:
         def __init__(self, **kwargs):
@@ -14,7 +15,8 @@ def test_cache_uses_azure_redis_settings_and_scoped_keys(monkeypatch):
         def get(self, key):
             return values.get(key)
 
-        def set(self, key, value):
+        def set(self, key, value, **kwargs):
+            expiries[key] = kwargs.get("ex")
             values[key] = value
 
     monkeypatch.setattr(settings, "REDIS_CACHE_PREFIX", "rag-test")
@@ -26,6 +28,7 @@ def test_cache_uses_azure_redis_settings_and_scoped_keys(monkeypatch):
 
     cache = redis_cache.RedisCache()
     cache.set("test", "key", {"value": 1})
+    cache.set("test", "short", {"value": 2}, ttl_seconds=300)
 
     assert connection["host"] == "medha.redis.azure.net"
     assert connection["port"] == 10000
@@ -33,6 +36,8 @@ def test_cache_uses_azure_redis_settings_and_scoped_keys(monkeypatch):
     assert connection["ssl"] is True
     assert cache.scope == "rag-test"
     assert cache.get("test", "key") == {"value": 1}
+    assert expiries[cache._generate_key("test", "key")] == 24 * 60 * 60
+    assert expiries[cache._generate_key("test", "short")] == 300
     assert redis_cache.RedisCache(scope="repository").get("test", "key") is None
 
 
