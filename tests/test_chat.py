@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from langchain_core.messages import AIMessage, HumanMessage
 
 from medha.workflow.rag_workflow import nodes, tools
@@ -82,6 +84,15 @@ def test_course_rag_chat_with_sqlite_persistence_and_access_control(
     monkeypatch.setattr(nodes, "retrieval_cache", NoCache())
     monkeypatch.setattr(tools, "retrieve_context", fake_retrieve)
 
+    def fake_contextualize(state):
+        latest = next(
+            m.content for m in reversed(state["messages"])
+            if isinstance(m, HumanMessage)
+        )
+        return "Explain the Transformer architecture" if latest == "Tell me more" else latest
+
+    monkeypatch.setattr(tools, "contextualize_query", fake_contextualize)
+
     # A learner cannot chat with an unpublished course.
     assert client.post(
         f"/courses/{course_id}/chat",
@@ -152,6 +163,139 @@ def test_course_rag_chat_with_sqlite_persistence_and_access_control(
     assert [item["id"] for item in conversations.json()] == [conv_id]
 
 
+def test_agent_passes_exact_user_query_to_search_tool(monkeypatch):
+    class FakeRouter:
+        def __init__(self, **kwargs):
+            pass
+
+        def bind_tools(self, bound_tools):
+            return self
+
+        def invoke(self, messages):
+            return AIMessage(content="", tool_calls=[{
+                "name": "search_course_documents",
+                "args": {"query": "Rewritten topic"},
+                "id": "search-1",
+            }])
+
+    monkeypatch.setattr(nodes, "ChatGoogleGenerativeAI", FakeRouter)
+    state = {
+        "course_id": 42,
+        "subtopic_id": None,
+        "messages": [
+            HumanMessage(content="What is machine learning?"),
+            AIMessage(content="It learns from data."),
+            HumanMessage(content="  How does it learn?  "),
+        ],
+    }
+    result = nodes.agent_node(state)
+    assert result["messages"][0].tool_calls[0]["args"]["query"] == "  How does it learn?  "
+
+
+def test_search_tool_rewrites_query_before_retrieval(monkeypatch):
+    state = {
+        "course_id": 42,
+        "subtopic_id": None,
+        "messages": [
+            HumanMessage(content="What is machine learning?"),
+            AIMessage(content="It learns from data."),
+            HumanMessage(content="Original follow-up"),
+        ],
+    }
+
+    def fake_contextualize(clean_state):
+        assert clean_state["messages"][-1].content == "How does it learn?"
+        return "How does machine learning learn from data?"
+
+    def fake_retrieve(query, state):
+        assert query == "How does machine learning learn from data?"
+        return {"context": "Course passage", "sources": []}
+
+    monkeypatch.setattr(tools, "contextualize_query", fake_contextualize)
+    monkeypatch.setattr(tools, "retrieve_context", fake_retrieve)
+    content, artifact = tools.search_course_documents.func(
+        "How does it learn?", SimpleNamespace(state=state)
+    )
+    assert content == "Course passage"
+    assert artifact["context"] == "Course passage"
+    assert state["messages"][-1].content == "Original follow-up"
+
+
+def test_repeated_standalone_question_hits_exact_cache_before_agent(
+    monkeypatch, capsys,
+):
+    from medha.workflow.rag_workflow.graph import (
+        get_conversation_history,
+        run_course_rag_chat,
+    )
+
+    calls = {"agent": 0, "retrieval": 0, "generation": 0}
+
+    class FakeRouter:
+        def __init__(self, **kwargs):
+            pass
+
+        def bind_tools(self, bound_tools):
+            return self
+
+        def invoke(self, messages):
+            calls["agent"] += 1
+            return AIMessage(content="", tool_calls=[{
+                "name": "search_course_documents",
+                "args": {"query": "tell me how to use machine learning"},
+                "id": "search-1",
+            }])
+
+    def fake_retrieve(query, state):
+        calls["retrieval"] += 1
+        return {
+            "context": "[Source: notes.txt]\nMachine learning uses examples.",
+            "sources": [{"document_id": 7, "subtopic_id": 3, "filename": "notes.txt"}],
+        }
+
+    def fake_answer(messages):
+        calls["generation"] += 1
+        return AIMessage(content="Use labeled examples to train a model.")
+
+    monkeypatch.setattr(nodes, "ChatGoogleGenerativeAI", FakeRouter)
+    monkeypatch.setattr(nodes, "invoke_llm", fake_answer)
+    monkeypatch.setattr(tools, "retrieve_context", fake_retrieve)
+
+    first = run_course_rag_chat(
+        1, 42, "exact-cache-test", "tell me how to use machine learning"
+    )
+    capsys.readouterr()
+    second = run_course_rag_chat(
+        1, 42, "exact-cache-test", "tell me how to use machine learning"
+    )
+    output = capsys.readouterr().out
+
+    assert first == second
+    assert calls == {"agent": 1, "retrieval": 1, "generation": 1}
+    assert "Exact response cache HIT" in output
+    assert "AGENT NODE EXECUTED" not in output
+    assert "RAG RETRIEVAL EXECUTED" not in output
+    assert [message["role"] for message in get_conversation_history(
+        1, 42, "exact-cache-test"
+    )] == ["user", "assistant", "user", "assistant"]
+
+
+def test_context_dependent_answer_key_includes_conversation_history():
+    state = {
+        "thread_id": "thread-1",
+        "course_id": 42,
+        "subtopic_id": None,
+        "messages": [
+            HumanMessage(content="What is machine learning?"),
+            AIMessage(content="It learns from examples."),
+            HumanMessage(content="Give 2 examples of that"),
+        ],
+    }
+    first_key = nodes.exact_chat_cache_key(state)
+    state["messages"][0] = HumanMessage(content="What is reinforcement learning?")
+    assert nodes.exact_chat_cache_key(state) != first_key
+
+
 def test_greeting_does_not_call_rag_tool(monkeypatch):
     from medha.workflow.rag_workflow.graph import run_course_rag_chat
 
@@ -175,6 +319,72 @@ def test_greeting_does_not_call_rag_tool(monkeypatch):
     assert sources == []
 
 
+def test_chat_prompts_include_current_course_and_subtopics(
+    client, admin_headers, draft_course, subtopic, monkeypatch,
+):
+    captured = {}
+
+    class FakeRouter:
+        def __init__(self, **kwargs):
+            pass
+
+        def bind_tools(self, bound_tools):
+            return self
+
+        def invoke(self, messages):
+            captured["system"] = messages[0].content
+            return AIMessage(content="AI Engineering covers Core AI concepts.")
+
+    def unexpected_retrieval(query, state):
+        raise AssertionError("Course metadata should not trigger retrieval")
+
+    monkeypatch.setattr(nodes, "ChatGoogleGenerativeAI", FakeRouter)
+    monkeypatch.setattr(tools, "retrieve_context", unexpected_retrieval)
+
+    response = client.post(
+        f"/courses/{draft_course['id']}/chat",
+        json={"message": "What is this course about?", "subtopic_id": subtopic["id"]},
+        headers=admin_headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["sources"] == []
+    assert '"title": "AI Engineering"' in captured["system"]
+    assert '"description": "Core AI concepts"' in captured["system"]
+    assert '"title": "Prompt Engineering"' in captured["system"]
+    assert '"description": "Designing effective prompts"' in captured["system"]
+    assert f"Selected subtopic ID: {subtopic['id']}" in captured["system"]
+
+
+def test_no_course_excerpts_returns_exact_refusal(monkeypatch):
+    from medha.workflow.rag_workflow.graph import run_course_rag_chat
+
+    class FakeRouter:
+        def __init__(self, **kwargs):
+            pass
+
+        def bind_tools(self, bound_tools):
+            return self
+
+        def invoke(self, messages):
+            return AIMessage(content="", tool_calls=[{
+                "name": "search_course_documents",
+                "args": {"query": "Explain the topic"},
+                "id": "search-1",
+            }])
+
+    monkeypatch.setattr(nodes, "ChatGoogleGenerativeAI", FakeRouter)
+    monkeypatch.setattr(tools, "retrieve_context", lambda query, state: {
+        "context": "", "sources": [],
+    })
+    monkeypatch.setattr(nodes, "invoke_llm", lambda messages: (_ for _ in ()).throw(
+        AssertionError("No unsupported academic answer should be generated")
+    ))
+
+    answer, sources = run_course_rag_chat(1, 42, "empty-context-test", "Explain the topic")
+    assert answer == "I cannot help you with that"
+    assert sources == []
+
+
 def test_agent_routing_failure_uses_deterministic_retrieval(monkeypatch):
     from medha.workflow.rag_workflow.graph import run_course_rag_chat
 
@@ -191,6 +401,8 @@ def test_agent_routing_failure_uses_deterministic_retrieval(monkeypatch):
 
     def fake_answer(messages):
         assert "The topic is explained here" in messages[0].content
+        assert '"title": "Example Course"' in messages[0].content
+        assert '"title": "Example Topic"' in messages[0].content
         return AIMessage(content="The topic is explained in the course notes.")
 
     monkeypatch.setattr(nodes, "ChatGoogleGenerativeAI", broken_router)
@@ -199,6 +411,10 @@ def test_agent_routing_failure_uses_deterministic_retrieval(monkeypatch):
     monkeypatch.setattr(nodes, "invoke_llm", fake_answer)
     monkeypatch.setattr(nodes, "retrieval_cache", NoCache())
 
-    answer, sources = run_course_rag_chat(1, 42, "fallback-test", "Explain the topic")
+    answer, sources = run_course_rag_chat(
+        1, 42, "fallback-test", "Explain the topic",
+        course_details={"id": 42, "title": "Example Course", "description": "A course"},
+        subtopic_details=[{"id": 3, "title": "Example Topic", "description": "A topic"}],
+    )
     assert answer == "The topic is explained in the course notes."
     assert sources == [{"document_id": 7, "subtopic_id": 3, "filename": "notes.txt"}]

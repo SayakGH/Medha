@@ -50,7 +50,8 @@ def chat_with_course_documents(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _get_accessible_course(course_id, db, current_user)
+    course = _get_accessible_course(course_id, db, current_user)
+    subtopics = SubtopicRepository(db).subtopics_for_course(course_id)
 
     if payload.subtopic_id is not None:
         subtopic = SubtopicRepository(db).subtopic_in_course(payload.subtopic_id, course_id)
@@ -87,8 +88,17 @@ def chat_with_course_documents(
         user_id=current_user.id,
         course_id=course_id,
         conversation_id=conversation.id,
-        message=message_text,
+        message=payload.message,
         subtopic_id=payload.subtopic_id,
+        course_details={
+            "id": course.id,
+            "title": course.title,
+            "description": course.description,
+        },
+        subtopic_details=[
+            {"id": item.id, "title": item.title, "description": item.description}
+            for item in subtopics
+        ],
     )
 
     conversation.updated_at = datetime.now(timezone.utc)
