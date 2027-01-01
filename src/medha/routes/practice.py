@@ -153,6 +153,39 @@ def invoke_agentic_workflow(
 # PRACTICE RECOMMENDATIONS
 # =====================================================
 
+def generate_revision_plan(
+    *,
+    user: User,
+    session: PracticeSession,
+) -> list[dict]:
+    """
+    Generate course-wide revision recommendations.
+
+    The existing Analyst & Revision Specialist compares
+    the learner's initial assessment baseline with their
+    current practice performance.
+
+    Recommendations are prioritized by the Analyst.
+
+    This function does not modify the RAG workflow,
+    initial assessment, or question-generation logic.
+    """
+
+    if session.status != "finished":
+        return []
+
+    response = invoke_agentic_workflow(
+        action="analyze_results",
+        user=user,
+        session=session,
+    )
+
+    revision_plan = response.get("revision_plan", [])
+
+    return revision_plan
+
+
+
 @router.get("/courses/{course_id}/practice/recommendations")
 def recommendations(
     course_id: int,
@@ -543,7 +576,9 @@ def report(
         user,
     )
 
-    questions = PracticeRepository(db).answered_practice_questions(session.id)
+    questions = PracticeRepository(
+        db
+    ).answered_practice_questions(session.id)
 
     count = len(questions)
 
@@ -554,12 +589,18 @@ def report(
 
     total_questions = session.question_count
 
-    unattempted = max(total_questions - count, 0)
+    unattempted = max(
+        total_questions - count,
+        0,
+    )
 
     incorrect = count - correct
 
     completion_percentage = (
-        round(count / total_questions * 100, 2)
+        round(
+            count / total_questions * 100,
+            2,
+        )
         if total_questions > 0
         else 0.0
     )
@@ -569,8 +610,56 @@ def report(
         and count < total_questions
     )
 
+    # Calculate existing session-specific performance metrics
+    # before invoking the separate revision-analysis workflow.
+    topic_metrics = metrics(
+        db,
+        user.id,
+        session.course_id,
+        session.id,
+    )
+
+    # -------------------------------------------------
+    # REVISION SPECIALIST INTEGRATION
+    # -------------------------------------------------
+
+    revision_plan = []
+
+    if session.status == "finished":
+
+        # The Analyst uses its own SQLAlchemy session.
+        # Release this route's read transaction before
+        # invoking the LangGraph analysis.
+        #
+        # Expire-on-commit SQLAlchemy sessions may reload
+        # attributes after rollback, so capture the
+        # required values before releasing the transaction.
+        analysis_session_id = session.id
+        analysis_course_id = session.course_id
+        analysis_topic_ids = list(session.topic_ids)
+        analysis_difficulty = session.current_difficulty
+        analysis_status = session.status
+
+        db.rollback()
+
+        # Supply a lightweight object containing the
+        # identifiers required by invoke_agentic_workflow.
+        analysis_session = PracticeSession(
+            learner_id=user.id,
+            course_id=analysis_course_id,
+            topic_ids=analysis_topic_ids,
+            current_difficulty=analysis_difficulty,
+        )
+        analysis_session.id = analysis_session_id
+        analysis_session.status = analysis_status
+
+        revision_plan = generate_revision_plan(
+            user=user,
+            session=analysis_session,
+        )
+
     return PracticeReport(
-        session_id=session.id,
+        session_id=session_id,
         status=session.status,
         total_questions=total_questions,
         total_answered=count,
@@ -578,18 +667,17 @@ def report(
         correct=correct,
         incorrect=incorrect,
         accuracy=(
-            round(correct / count * 100, 2)
+            round(
+                correct / count * 100,
+                2,
+            )
             if count
             else None
         ),
         completion_percentage=completion_percentage,
         finished_early=finished_early,
-        topics=metrics(
-            db,
-            user.id,
-            session.course_id,
-            session.id,
-        ),
+        topics=topic_metrics,
+        revision_plan=revision_plan,
     )
 
 

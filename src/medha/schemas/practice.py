@@ -49,6 +49,15 @@ class TopicMetric(BaseModel):
     correct: int
     classification: str
 
+class RevisionPlanItem(BaseModel):
+    subtopic_id: int
+    topic: str
+    baseline_accuracy: float | None = None
+    practice_accuracy: float | None = None
+    improvement_percentage_points: float | None = None
+    accuracy: float | None = None
+    status: str
+    recommendation: str
 
 class PracticeReport(BaseModel):
     session_id: str
@@ -70,3 +79,5 @@ class PracticeReport(BaseModel):
 
     # Subtopic performance
     topics: list[TopicMetric]
+    # Course-wide revision recommendations
+    revision_plan: list[RevisionPlanItem] = Field(default_factory=list)
